@@ -19,7 +19,7 @@ import (
 // Perhaps even, the DB connection could be offloaded?
 func NewCommand(a app.App) *cobra.Command {
 	cmd := &cobra.Command{
-		Use:          "dataset",
+		Use:          "backfill",
 		Short:        "Process a Destiny 2 PGCR dataset",
 		SilenceUsage: true,
 	}

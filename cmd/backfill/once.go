@@ -1,54 +1,33 @@
 package backfill
 
 import (
+	"fmt"
 	"io/fs"
-	"os"
 	"path/filepath"
 	"strings"
 
 	"pgcr-processing-service/internal/app"
-	"pgcr-processing-service/internal/log"
+	"pgcr-processing-service/internal/config"
 
 	"github.com/spf13/cobra"
 )
 
-var logFileName = "rivenbot.log"
-
-type DatasetOnceOpts struct {
-	DBUrl    string
-	ApiKey   string
-	Headless bool
-}
-
 func newOnceCommand(b app.Backfill) *cobra.Command {
-	var opts DatasetOnceOpts
 	cmd := &cobra.Command{
 		Use:               "once [OPTIONS] [FILE]",
-		Short:             "Process a single dataset file",
+		Short:             "Process a single dataset file for backfilling",
 		Args:              cobra.ExactArgs(1),
+		SilenceUsage:      true,
 		ValidArgsFunction: completeDatasetFiles,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			file := args[0]
-
-			logFile, err := os.Open(logFileName)
-			if err != nil {
-				return err
+			if file == "" {
+				return fmt.Errorf("Argument must be an existing file")
 			}
-
-			if !log.Initialized() {
-				log.Setup(logFile)
-			}
-
-			defer b.Close()
 
 			return b.RunOnce(cmd.Context(), file)
 		},
 	}
-
-	flags := cmd.Flags()
-	flags.BoolVar(&opts.Headless, "headless", false, "whether the app will bootstrap its TUI or not")
-	flags.StringVar(&opts.DBUrl, "url", "", "database URL to connect to")
-	flags.StringVar(&opts.ApiKey, "api-key", "", "bungie API key to communicate with the Bnet API")
 
 	return cmd
 }
@@ -58,12 +37,13 @@ func completeDatasetFiles(cmd *cobra.Command, args []string, toComplete string) 
 		return nil, cobra.ShellCompDirectiveNoFileComp
 	}
 
-	rootDir, err := rootDir()
+	config, err := config.Load()
 	if err != nil {
 		return nil, cobra.ShellCompDirectiveNoFileComp
 	}
 
-	if rootDir == "" {
+	rootDir := config.Backfill.Walker.RootDir
+	if config.Backfill.Walker.RootDir == "" {
 		return nil, cobra.ShellCompDirectiveNoFileComp
 	}
 

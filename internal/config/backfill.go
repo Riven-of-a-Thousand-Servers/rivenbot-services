@@ -1,24 +1,24 @@
 package config
 
-type BackfillConfig struct {
-	DeadLetter DeadLetterConfig `json:"deadLetter"`
-	TuiEnabled bool             `json:"tui"`
-	WalkerOpts FileWalkerConfig `json:"walker"`
-	Processor  ProcessorConfig  `json:"processor"`
+type Backfill struct {
+	DeadLetter DeadLetter `json:"deadLetter"`
+	TuiEnabled bool       `json:"tui"`
+	Walker     FileWalker `json:"walker"`
+	Processor  Processor  `json:"processor"`
 }
 
-type FileWalkerConfig struct {
+type FileWalker struct {
 	RootDir     string `json:"root_dir,omitempty"`
 	Filepattern string `json:"pattern,omitempty"`
 	Lines       int    `json:"lines,omitempty"`
 	Files       int    `json:"files,omitempty"`
 }
 
-type ProcessorConfig struct {
+type Processor struct {
 	Workers int    `json:"workers"`
 	ApiKey  string `json:"apiKey"`
 }
 
-type DeadLetterConfig struct {
+type DeadLetter struct {
 	Filename string `json:"name"`
 }

@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"runtime/debug"
 	"slices"
 
 	"pgcr-processing-service/internal/cache"
@@ -23,8 +24,6 @@ import (
 	"github.com/deahtstroke/chainmorph"
 	"golang.org/x/sync/errgroup"
 )
-
-var deadLetterFileName = "deadletter.log"
 
 type BackfillApp struct {
 	config  *config.Config
@@ -83,17 +82,20 @@ func (a *BackfillApp) RunOnce(ctx context.Context, file string) error {
 		walker.ExcludeReserved,
 	}
 
-	files, err := walker.WalkAndAccumulate(
-		a.config.Backfill.WalkerOpts.RootDir,
-		a.config.Backfill.WalkerOpts.Filepattern,
-		dirFilters...,
+	acc, err := walker.WalkAndAccumulate(
+		a.config.Backfill.Walker.RootDir, file, dirFilters...,
 	)
 	if err != nil {
 		slog.Error("failed to walk and accumulate files", "error", err)
 		return err
 	}
 
-	a.tracker, err = telemetry.NewTracker(len(files))
+	if len(acc) >= 1 {
+		slog.Error("Multiple files were matched, once only allows one file to be used at a time", "matches", len(acc), "files", acc)
+		return fmt.Errorf("Too many results from the file argument")
+	}
+
+	a.tracker, err = telemetry.NewTracker(len(acc))
 	if err != nil {
 		slog.Error("failed to create telemetry tracker", "error", err)
 		return err
@@ -116,13 +118,20 @@ func (a *BackfillApp) RunOnce(ctx context.Context, file string) error {
 
 	scanPublisher := publisher.NewScanningPublisher(a.tracker, publisher.WithFileAmount(1))
 	eg.Go(func() error {
-		return scanPublisher.Start(ctx, files...)
+		return scanPublisher.Start(ctx, acc...)
 	})
 
 	pgcrWriter := writer.NewPgcrWriter(conn, queries, mapper)
 
 	// Don't need a file index, just read one file
-	eg.Go(func() error {
+	eg.Go(func() (err error) {
+		defer func() {
+			if r := recover(); r != nil {
+				slog.Error("Panic in worker", slog.Any("panic", r), slog.String("Runtime Stack", string(debug.Stack())))
+				err = fmt.Errorf("worker panic: %v", err)
+			}
+		}()
+
 		return chainmorph.From(pipeline.NewChannelReader(scanPublisher.Out())).
 			MapFunc(pipeline.MapRawPgcr).
 			If(pipeline.FilterRaids).

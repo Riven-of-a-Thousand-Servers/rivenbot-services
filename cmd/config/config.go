@@ -12,6 +12,7 @@ func NewCommand(a app.App) *cobra.Command {
 		Short: "Manage configuration for RivenBot",
 		Long: `Manage the configuration that RivenBot will use.
 By default the priority of configuration files is:
+
 1. Current working directory: ${CWD}/.rivenbot/config.json
 2. User's home directory: ${HOME_DIR}/.rivenbot/config.json
 3. XDG config directory: ${XDG_CONFIG_DIR}/rivenbot/config.json

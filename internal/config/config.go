@@ -23,16 +23,16 @@ type Provider interface {
 
 type Config struct {
 	Path     string
-	Database DatabaseConfig `json:"db"`
-	Logging  LoggingConfig  `json:"log"`
-	Backfill BackfillConfig `json:"backfill"`
+	Database Database `json:"db"`
+	Logging  Logging  `json:"log"`
+	Backfill Backfill `json:"backfill"`
 }
 
-type LoggingConfig struct {
+type Logging struct {
 	FileName string `json:"name"`
 }
 
-type DatabaseConfig struct {
+type Database struct {
 	URL string `json:"url,omitempty"`
 }
 
@@ -40,10 +40,10 @@ func (c *Config) Defaults() {
 	c.Logging.FileName = logFileName
 	c.Database.URL = "postgres://localhost:5043/"
 
-	c.Backfill.WalkerOpts.Filepattern = "*.zst"
-	c.Backfill.WalkerOpts.Files = 0
-	c.Backfill.WalkerOpts.Lines = 0
-	c.Backfill.WalkerOpts.RootDir = "/Volumes/T7 Shield/"
+	c.Backfill.Walker.Filepattern = "*.zst"
+	c.Backfill.Walker.Files = 0
+	c.Backfill.Walker.Lines = 0
+	c.Backfill.Walker.RootDir = "/Volumes/T7 Shield/"
 
 	c.Backfill.Processor.Workers = 1
 }
