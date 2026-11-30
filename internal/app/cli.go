@@ -35,6 +35,10 @@ func (c *Cli) Initialize() error {
 		return err
 	}
 
+	if err := os.MkdirAll(c.cfg.DataDir, 0o644); err != nil {
+		return fmt.Errorf("unable to create data directory for Rivenbot: %v", err)
+	}
+
 	logFilepath := filepath.Join(c.cfg.DataDir, c.cfg.Logging.FileName)
 	logFile, err := os.OpenFile(logFilepath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
 	if err != nil {
