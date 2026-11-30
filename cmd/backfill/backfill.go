@@ -12,11 +12,6 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// TODO: How do we create a Backfill from a Cli?
-// Need to figure out how to do that because Backfill
-// has heavy dependencies like telemetry.Tracker
-// and a DB connection
-// Perhaps even, the DB connection could be offloaded?
 func NewCommand(a app.App) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:          "backfill",

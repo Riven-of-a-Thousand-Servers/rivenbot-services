@@ -30,6 +30,9 @@ func newRunCommand(b app.Backfill) *cobra.Command {
 		Use:   "run [OPTIONS] [ARG...]",
 		Short: "Run a specific dataset command",
 		Long:  "Run a specific operation on the Asun dataset for PGCRs",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			panic("Unimplemented command")
+		},
 	}
 
 	flags := cmd.Flags()

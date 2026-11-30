@@ -8,10 +8,10 @@ type Backfill struct {
 }
 
 type FileWalker struct {
-	RootDir     string `json:"root_dir,omitempty"`
-	Filepattern string `json:"pattern,omitempty"`
-	Lines       int    `json:"lines,omitempty"`
-	Files       int    `json:"files,omitempty"`
+	RootDir     string `json:"rootDir"`
+	Filepattern string `json:"pattern"`
+	MaxLines    int    `json:"lines"` // 0 = no limit
+	MaxFiles    int    `json:"files"` // 0 = no limit
 }
 
 type Processor struct {

@@ -22,7 +22,7 @@ type Provider interface {
 }
 
 type Config struct {
-	Path     string
+	DataDir  string   `json:"dataDir"`
 	Database Database `json:"db"`
 	Logging  Logging  `json:"log"`
 	Backfill Backfill `json:"backfill"`
@@ -36,13 +36,25 @@ type Database struct {
 	URL string `json:"url,omitempty"`
 }
 
+func Default() *Config {
+	return &Config{
+		Logging: Logging{FileName: "rivenbot.log"},
+		Backfill: Backfill{
+			TuiEnabled: true,
+			DeadLetter: DeadLetter{Filename: "deadletter.jsonl"},
+			Walker:     FileWalker{Filepattern: "*.zst"},
+			Processor:  Processor{Workers: 1},
+		},
+	}
+}
+
 func (c *Config) Defaults() {
 	c.Logging.FileName = logFileName
 	c.Database.URL = "postgres://localhost:5043/"
 
 	c.Backfill.Walker.Filepattern = "*.zst"
-	c.Backfill.Walker.Files = 0
-	c.Backfill.Walker.Lines = 0
+	c.Backfill.Walker.MaxFiles = 0
+	c.Backfill.Walker.MaxLines = 0
 	c.Backfill.Walker.RootDir = "/Volumes/T7 Shield/"
 
 	c.Backfill.Processor.Workers = 1
@@ -106,8 +118,7 @@ func Init() (*Config, error) {
 		return existing, nil
 	}
 
-	cfg := new(Config)
-	cfg.Defaults()
+	cfg := Default()
 
 	cwd, err := os.Getwd()
 	if err != nil {

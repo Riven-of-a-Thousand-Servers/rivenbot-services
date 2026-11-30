@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"slices"
 
 	"pgcr-processing-service/internal/config"
@@ -28,19 +29,20 @@ var _ App = (*Cli)(nil)
 func NewCli() *Cli { return &Cli{out: os.Stdout, in: os.Stdin, err: os.Stderr} }
 
 func (c *Cli) Initialize() error {
-	cfg, err := config.Init()
+	var err error
+	c.cfg, err = config.Init()
 	if err != nil {
 		return err
 	}
 
-	c.cfg = cfg
-
-	logFile, err := os.OpenFile(cfg.Logging.FileName, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+	logFilepath := filepath.Join(c.cfg.DataDir, c.cfg.Logging.FileName)
+	logFile, err := os.OpenFile(logFilepath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
 	if err != nil {
 		return err
 	}
 
 	c.closers = append(c.closers, logFile.Close)
+
 	if !log.Initialized() {
 		log.Setup(logFile)
 	}

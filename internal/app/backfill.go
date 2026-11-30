@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"runtime/debug"
 	"slices"
 
@@ -34,8 +35,8 @@ type BackfillApp struct {
 	cleanup []func() error
 
 	noTui          bool
-	quarantineFile *os.File
-	logFile        *os.File
+	quarantineFile io.WriteCloser
+	logFile        io.WriteCloser
 }
 
 var _ Backfill = (*BackfillApp)(nil)
@@ -52,7 +53,8 @@ func NewBackfill(cfg *config.Config) (*BackfillApp, error) {
 
 func (a *BackfillApp) RunOnce(ctx context.Context, file string) error {
 	var err error
-	a.quarantineFile, err = os.Open(a.config.Backfill.DeadLetter.Filename)
+	quarantineFilepath := filepath.Join(a.config.DataDir, a.config.Backfill.DeadLetter.Filename)
+	a.quarantineFile, err = os.OpenFile(quarantineFilepath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
 	if err != nil {
 		slog.Error("failed to open quarantine file", "error", err)
 		return err
@@ -168,6 +170,6 @@ func (a *BackfillApp) Close() error {
 	return errors.Join(errs...)
 }
 
-func (a *BackfillApp) DeadLetter() *os.File {
+func (a *BackfillApp) DeadLetter() io.WriteCloser {
 	return a.quarantineFile
 }
