@@ -14,6 +14,7 @@ import (
 
 var env *integration.Execution
 
+// TODO: Setup an external server to serve and mock requests to Bungie
 func TestMain(t *testing.M) {
 	var err error
 	ctx := context.Background()
@@ -44,6 +45,7 @@ func TestMain(t *testing.M) {
 				RootDir:     "./testdata/",
 			},
 			Processor: config.Processor{
+				ApiKey:  "some-api-key",
 				Workers: 1,
 			},
 		},
@@ -59,4 +61,14 @@ func TestMain(t *testing.M) {
 	pgContainer.Terminate(ctx)
 
 	os.Exit(code)
+}
+
+func setupTest(t *testing.T) context.Context {
+	t.Helper()
+
+	ctx := context.Background()
+	cfg := env.App().Config()
+	cfg.DataDir = t.TempDir()
+
+	return ctx
 }

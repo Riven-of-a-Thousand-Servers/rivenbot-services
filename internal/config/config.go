@@ -18,7 +18,7 @@ const (
 )
 
 type Provider interface {
-	GetConfig() *Config
+	Config() *Config
 }
 
 type Config struct {

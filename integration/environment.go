@@ -17,7 +17,7 @@ type Execution struct {
 }
 
 func New(pgContainer *postgres.PostgresContainer, cfg *config.Config) (*Execution, error) {
-	cli := app.NewCli()
+	cli := app.NewCli(app.WithConfig(cfg))
 	bApp, err := app.NewBackfill(cfg)
 	if err != nil {
 		return nil, err

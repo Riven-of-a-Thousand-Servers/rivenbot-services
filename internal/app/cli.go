@@ -26,13 +26,53 @@ type Cli struct {
 
 var _ App = (*Cli)(nil)
 
-func NewCli() *Cli { return &Cli{out: os.Stdout, in: os.Stdin, err: os.Stderr} }
+type CliOpt func(*Cli)
+
+func WithConfig(cfg *config.Config) CliOpt {
+	return func(c *Cli) {
+		c.cfg = cfg
+	}
+}
+
+func WithOut(out io.Writer) CliOpt {
+	return func(c *Cli) {
+		c.out = out
+	}
+}
+
+func WithIn(in io.Reader) CliOpt {
+	return func(c *Cli) {
+		c.in = in
+	}
+}
+
+func WithErr(err io.Writer) CliOpt {
+	return func(c *Cli) {
+		c.err = err
+	}
+}
+
+func NewCli(opts ...CliOpt) *Cli {
+	cli := &Cli{
+		out: os.Stdout,
+		in:  os.Stdin,
+		err: os.Stderr,
+	}
+
+	for _, c := range opts {
+		c(cli)
+	}
+
+	return cli
+}
 
 func (c *Cli) Initialize() error {
 	var err error
-	c.cfg, err = config.Init()
-	if err != nil {
-		return err
+	if c.cfg == nil {
+		c.cfg, err = config.Init()
+		if err != nil {
+			return err
+		}
 	}
 
 	if err := os.MkdirAll(c.cfg.DataDir, 0o644); err != nil {
@@ -54,7 +94,7 @@ func (c *Cli) Initialize() error {
 	return nil
 }
 
-func (c *Cli) GetConfig() *config.Config {
+func (c *Cli) Config() *config.Config {
 	return c.cfg
 }
 

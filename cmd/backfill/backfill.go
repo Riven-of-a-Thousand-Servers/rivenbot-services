@@ -19,7 +19,7 @@ func NewCommand(a app.App) *cobra.Command {
 		SilenceUsage: true,
 	}
 
-	bApp, err := app.NewBackfill(a.GetConfig())
+	bApp, err := app.NewBackfill(a.Config())
 	if err != nil {
 		slog.Error("Error creating backfill", "error", err)
 		os.Exit(1)

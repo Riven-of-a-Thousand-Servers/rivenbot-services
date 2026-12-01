@@ -46,6 +46,7 @@ func NewBackfill(cfg *config.Config) (*BackfillApp, error) {
 	mapper := mapper.New(cache)
 
 	return &BackfillApp{
+		config: cfg,
 		mapper: mapper,
 		cache:  cache,
 	}, nil
