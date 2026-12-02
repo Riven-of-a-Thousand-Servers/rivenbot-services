@@ -28,13 +28,15 @@ type CacheEvent struct {
 type InMemoryCache struct {
 	entries map[string]manifest.Entry
 	queries *db.Queries
+	apiKey  string
 
 	*pubsub.Broker[CacheEvent]
 }
 
 // Creates an In-memory cache with an internal broker with buffer size specified
-func NewInMemoryCache() *InMemoryCache {
+func NewInMemoryCache(apiKey string) *InMemoryCache {
 	return &InMemoryCache{
+		apiKey:  apiKey,
 		entries: make(map[string]manifest.Entry),
 		Broker:  pubsub.NewBroker[CacheEvent](),
 	}
@@ -49,11 +51,11 @@ func (c *InMemoryCache) Get(ctx context.Context, hash string, entity manifest.En
 	return res, nil
 }
 
-func (c *InMemoryCache) Init(ctx context.Context, apiKey string, definitions ...manifest.EntityDefinition) error {
+func (c *InMemoryCache) Init(ctx context.Context, definitions ...manifest.EntityDefinition) error {
 	c.Publish(pubsub.CacheStarted, CacheEvent{})
 
-	mFetch := HttpFetcher[manifest.Response[manifest.CompleteManifest]](http.DefaultClient, apiKey)
-	cFetch := HttpFetcher[manifest.RawComponent[manifest.Entry]](http.DefaultClient, apiKey)
+	mFetch := HttpFetcher[manifest.Response[manifest.CompleteManifest]](http.DefaultClient, c.apiKey)
+	cFetch := HttpFetcher[manifest.RawComponent[manifest.Entry]](http.DefaultClient, c.apiKey)
 	response, err := mFetch(ctx, baseUrl+manifestPath)
 	if err != nil {
 		return err

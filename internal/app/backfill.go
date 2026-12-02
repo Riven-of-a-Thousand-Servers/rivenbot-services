@@ -29,8 +29,8 @@ import (
 type BackfillApp struct {
 	config  *config.Config
 	tracker *telemetry.Tracker
-	cache   *cache.InMemoryCache
 	mapper  *mapper.PgcrMapper
+	cache   cache.ManifestCache[manifest.Entry]
 
 	cleanup []func() error
 
@@ -41,14 +41,12 @@ type BackfillApp struct {
 
 var _ Backfill = (*BackfillApp)(nil)
 
-func NewBackfill(cfg *config.Config) (*BackfillApp, error) {
-	cache := cache.NewInMemoryCache()
-	mapper := mapper.New(cache)
-
+func NewBackfill(cfg *config.Config, memcache cache.ManifestCache[manifest.Entry]) (*BackfillApp, error) {
+	mapper := mapper.New(memcache)
 	return &BackfillApp{
 		config: cfg,
 		mapper: mapper,
-		cache:  cache,
+		cache:  memcache,
 	}, nil
 }
 
@@ -109,7 +107,7 @@ func (a *BackfillApp) RunOnce(ctx context.Context, file string) error {
 		return fmt.Errorf("API key not set for the current config")
 	}
 
-	if err := a.cache.Init(ctx, apiKey, manifest.InventoryItemDefinition,
+	if err := a.cache.Init(ctx, manifest.InventoryItemDefinition,
 		manifest.ActivityDefinition,
 		manifest.DestinationDefinition,
 		manifest.EquipmentSlotDefinition,

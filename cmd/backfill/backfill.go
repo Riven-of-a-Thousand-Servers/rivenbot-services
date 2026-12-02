@@ -8,6 +8,7 @@ import (
 	"os"
 
 	"pgcr-processing-service/internal/app"
+	"pgcr-processing-service/internal/cache"
 
 	"github.com/spf13/cobra"
 )
@@ -19,11 +20,14 @@ func NewCommand(a app.App) *cobra.Command {
 		SilenceUsage: true,
 	}
 
-	bApp, err := app.NewBackfill(a.Config())
+	config := a.Config()
+	memcache := cache.NewInMemoryCache(config.Backfill.Processor.ApiKey)
+	bApp, err := app.NewBackfill(config, memcache)
 	if err != nil {
 		slog.Error("Error creating backfill", "error", err)
 		os.Exit(1)
 	}
+
 	cmd.AddCommand(
 		newRunCommand(bApp),
 		newOnceCommand(bApp))

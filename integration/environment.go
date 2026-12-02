@@ -1,8 +1,10 @@
 package integration
 
 import (
+	"pgcr-processing-service/integration/stubs"
 	"pgcr-processing-service/internal/app"
 	"pgcr-processing-service/internal/config"
+	"pgcr-processing-service/internal/types/manifest"
 
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
 )
@@ -18,7 +20,10 @@ type Execution struct {
 
 func New(pgContainer *postgres.PostgresContainer, cfg *config.Config) (*Execution, error) {
 	cli := app.NewCli(app.WithConfig(cfg))
-	bApp, err := app.NewBackfill(cfg)
+
+	// TODO: This cache needs to be mocked now or stubbed at least
+	stubCache := stubs.NewStubCache(map[string]manifest.Entry{})
+	bApp, err := app.NewBackfill(cfg, stubCache)
 	if err != nil {
 		return nil, err
 	}

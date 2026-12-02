@@ -14,7 +14,6 @@ import (
 
 var env *integration.Execution
 
-// TODO: Setup an external server to serve and mock requests to Bungie
 func TestMain(t *testing.M) {
 	var err error
 	ctx := context.Background()

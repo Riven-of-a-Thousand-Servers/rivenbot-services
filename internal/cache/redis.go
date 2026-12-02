@@ -64,3 +64,7 @@ func (c *RedisCache[T]) Get(ctx context.Context, key string, entity manifest.Ent
 
 	return val.Response, nil
 }
+
+func (c *RedisCache[T]) Init(ctx context.Context, entities ...manifest.EntityDefinition) error {
+	panic("Not implemented")
+}
