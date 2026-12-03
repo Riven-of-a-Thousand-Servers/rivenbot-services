@@ -21,7 +21,8 @@ func TestMain(t *testing.M) {
 		"postgres:17-alpine",
 		postgres.WithDatabase("rivenbot"),
 		postgres.WithUsername("root"),
-		postgres.WithPassword("password"))
+		postgres.WithPassword("password"),
+		postgres.BasicWaitStrategies())
 	if err != nil {
 		slog.Error("Unable to open postgres testcontainer", "error", err)
 		panic(err)
