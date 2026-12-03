@@ -111,11 +111,7 @@ func (c *Cli) Err() io.Writer {
 }
 
 func (c *Cli) DB(ctx context.Context) (*sql.DB, error) {
-	cfg, err := config.Load()
-	if err != nil {
-		return nil, fmt.Errorf("failed to read runtime config while opening database pool: %v", err)
-	}
-
+	cfg := c.Config()
 	return db.Connect(ctx, cfg.Database.URL)
 }
 
