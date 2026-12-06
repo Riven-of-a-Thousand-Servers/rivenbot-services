@@ -2,6 +2,7 @@ package backfill
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"os"
 	"testing"
@@ -12,6 +13,10 @@ import (
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
 )
 
+// TODO: Fix the issue of sharing both backfill app and tracker here
+// Need to let individual tests create a brand new context each run
+// This is the reason why running all integration tests after each
+// other makes some of them error out
 var env *integration.Execution
 
 func TestMain(t *testing.M) {
@@ -58,7 +63,11 @@ func TestMain(t *testing.M) {
 
 	code := t.Run()
 
-	pgContainer.Terminate(ctx)
+	if err := env.Close(); err != nil {
+		slog.Error(fmt.Sprintf("error closing environment: %v", err))
+		os.Exit(1)
+		return
+	}
 
 	os.Exit(code)
 }

@@ -9,6 +9,7 @@ import (
 
 	"pgcr-processing-service/internal/app"
 	"pgcr-processing-service/internal/cache"
+	"pgcr-processing-service/internal/telemetry"
 
 	"github.com/spf13/cobra"
 )
@@ -21,10 +22,15 @@ func NewCommand(a app.App) *cobra.Command {
 	}
 
 	config := a.Config()
-	memcache := cache.NewInMemoryCache(config.Backfill.Processor.ApiKey)
-	bApp, err := app.NewBackfill(config, memcache)
+	tracker, err := telemetry.NewTracker()
 	if err != nil {
-		slog.Error("Error creating backfill", "error", err)
+		slog.Error("failed to instantiate telemetry tracker", "error", err)
+		os.Exit(1)
+	}
+	memcache := cache.NewInMemoryCache(config.Backfill.Processor.ApiKey)
+	bApp, err := app.NewBackfill(config, memcache, tracker)
+	if err != nil {
+		slog.Error("error creating backfill", "error", err)
 		os.Exit(1)
 	}
 

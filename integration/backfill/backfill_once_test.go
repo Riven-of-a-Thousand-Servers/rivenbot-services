@@ -73,3 +73,33 @@ func Test_Backfill_RunOnceFailsOnMalformedJson(t *testing.T) {
 	assert.Equal(t, snap.App.FilesTotal, int32(1))
 	assert.Equal(t, snap.App.LinesErrored, int32(1))
 }
+
+func Test_Backfill_RunOnceMissingFile(t *testing.T) {
+	ctx := setupTest(t)
+
+	app := env.Backfill()
+	err := app.RunOnce(ctx, "doesnt_exist.jsonl.zst")
+	assert.Check(t, err != nil)
+
+	tracker := env.Backfill().Tracker()
+	snap := tracker.SnapshotSummary()
+	assert.Equal(t, snap.App.FilesTotal, int32(0))
+	assert.Equal(t, snap.App.LinesErrored, int32(0))
+	assert.Equal(t, snap.App.LinesInserted, int32(0))
+	assert.Equal(t, snap.App.LinesSkipped, int32(0))
+}
+
+func Test_Backfill_RunOnceSkipsNonRaid(t *testing.T) {
+	ctx := setupTest(t)
+
+	app := env.Backfill()
+	err := app.RunOnce(ctx, "non_raid.jsonl.zst")
+	assert.NilError(t, err)
+
+	tracker := env.Backfill().Tracker()
+	snap := tracker.SnapshotSummary()
+	assert.Equal(t, snap.App.FilesTotal, int32(1))
+	assert.Equal(t, snap.App.LinesErrored, int32(0))
+	assert.Equal(t, snap.App.LinesInserted, int32(0))
+	assert.Equal(t, snap.App.LinesSkipped, int32(1))
+}

@@ -41,13 +41,19 @@ type BackfillApp struct {
 
 var _ Backfill = (*BackfillApp)(nil)
 
-func NewBackfill(cfg *config.Config, memcache cache.ManifestCache[manifest.Entry]) (*BackfillApp, error) {
+func NewBackfill(cfg *config.Config, memcache cache.ManifestCache[manifest.Entry], tracker *telemetry.Tracker) (*BackfillApp, error) {
 	mapper := mapper.New(memcache)
-	return &BackfillApp{
-		config: cfg,
-		mapper: mapper,
-		cache:  memcache,
-	}, nil
+
+	bApp := &BackfillApp{
+		tracker: tracker,
+		config:  cfg,
+		mapper:  mapper,
+		cache:   memcache,
+	}
+
+	bApp.cleanup = append(bApp.cleanup, tracker.Close)
+
+	return bApp, nil
 }
 
 func (a *BackfillApp) RunOnce(ctx context.Context, file string) error {
@@ -96,11 +102,7 @@ func (a *BackfillApp) RunOnce(ctx context.Context, file string) error {
 		return fmt.Errorf("There should only be one file argument")
 	}
 
-	a.tracker, err = telemetry.NewTracker(len(acc))
-	if err != nil {
-		slog.Error("failed to create telemetry tracker", "error", err)
-		return err
-	}
+	a.tracker.SetTotalFiles(len(acc))
 
 	apiKey := a.config.Backfill.Processor.ApiKey
 	if apiKey == "" {

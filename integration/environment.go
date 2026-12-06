@@ -1,9 +1,14 @@
 package integration
 
 import (
+	"errors"
+	"fmt"
+
 	"pgcr-processing-service/integration/stubs"
 	"pgcr-processing-service/internal/app"
 	"pgcr-processing-service/internal/config"
+	"pgcr-processing-service/internal/db"
+	"pgcr-processing-service/internal/telemetry"
 	"pgcr-processing-service/internal/types/manifest"
 
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
@@ -14,6 +19,7 @@ import (
 type Execution struct {
 	pgContainer *postgres.PostgresContainer
 	config      *config.Config
+	queries     *db.Queries
 	backfill    app.Backfill
 	app         app.App
 }
@@ -52,12 +58,15 @@ func New(pgContainer *postgres.PostgresContainer, cfg *config.Config) (*Executio
 		"2742838700": genericWeaponEntry,
 	})
 
-	bApp, err := app.NewBackfill(cfg, stubCache)
+	tracker, err := telemetry.NewTracker()
+	if err != nil {
+		return nil, fmt.Errorf("unable to instantiate tracker: %v", err)
+	}
+
+	bApp, err := app.NewBackfill(cfg, stubCache, tracker)
 	if err != nil {
 		return nil, err
 	}
-
-	defer bApp.Close()
 
 	e := &Execution{
 		pgContainer: pgContainer,
@@ -79,4 +88,18 @@ func (e *Execution) PostgresContainer() *postgres.PostgresContainer {
 
 func (e *Execution) Backfill() app.Backfill {
 	return e.backfill
+}
+
+func (e *Execution) Close() error {
+	var errs []error
+
+	if err := e.backfill.Close(); err != nil {
+		errs = append(errs, err)
+	}
+
+	if err := e.app.Close(); err != nil {
+		errs = append(errs, err)
+	}
+
+	return errors.Join(errs...)
 }

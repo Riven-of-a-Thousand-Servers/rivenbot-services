@@ -74,13 +74,12 @@ type Job[T any] struct {
 	Task *Task
 }
 
-func NewTracker(totalFiles int) (*Tracker, error) {
+func NewTracker() (*Tracker, error) {
 	var err error
 
 	t := &Tracker{
-		logBuf:     log.DefaultRing(),
-		totalFiles: int32(totalFiles),
-		startedAt:  time.Now(),
+		logBuf:    log.DefaultRing(),
+		startedAt: time.Now(),
 	}
 
 	defer func() {
@@ -294,4 +293,8 @@ func (t *Tracker) Close() error {
 	})
 
 	return err
+}
+
+func (t *Tracker) SetTotalFiles(files int) {
+	t.totalFiles = int32(files)
 }
