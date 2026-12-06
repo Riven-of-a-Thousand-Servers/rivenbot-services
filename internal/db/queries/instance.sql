@@ -12,3 +12,7 @@ INSERT INTO instance (
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9
 ) ON CONFLICT (id) DO NOTHING;
+
+-- name: ListInstances :many
+SELECT * FROM instance
+ORDER BY id;

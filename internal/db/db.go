@@ -48,6 +48,12 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.incrementPlayerCountsStmt, err = db.PrepareContext(ctx, incrementPlayerCounts); err != nil {
 		return nil, fmt.Errorf("error preparing query IncrementPlayerCounts: %w", err)
 	}
+	if q.listInstancesStmt, err = db.PrepareContext(ctx, listInstances); err != nil {
+		return nil, fmt.Errorf("error preparing query ListInstances: %w", err)
+	}
+	if q.listWeaponsStmt, err = db.PrepareContext(ctx, listWeapons); err != nil {
+		return nil, fmt.Errorf("error preparing query ListWeapons: %w", err)
+	}
 	return &q, nil
 }
 
@@ -91,6 +97,16 @@ func (q *Queries) Close() error {
 	if q.incrementPlayerCountsStmt != nil {
 		if cerr := q.incrementPlayerCountsStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing incrementPlayerCountsStmt: %w", cerr)
+		}
+	}
+	if q.listInstancesStmt != nil {
+		if cerr := q.listInstancesStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listInstancesStmt: %w", cerr)
+		}
+	}
+	if q.listWeaponsStmt != nil {
+		if cerr := q.listWeaponsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listWeaponsStmt: %w", cerr)
 		}
 	}
 	return err
@@ -140,6 +156,8 @@ type Queries struct {
 	createPgcrStmt                    *sql.Stmt
 	createWeaponStmt                  *sql.Stmt
 	incrementPlayerCountsStmt         *sql.Stmt
+	listInstancesStmt                 *sql.Stmt
+	listWeaponsStmt                   *sql.Stmt
 }
 
 func (q *Queries) WithTx(tx *sql.Tx) *Queries {
@@ -154,5 +172,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		createPgcrStmt:                    q.createPgcrStmt,
 		createWeaponStmt:                  q.createWeaponStmt,
 		incrementPlayerCountsStmt:         q.incrementPlayerCountsStmt,
+		listInstancesStmt:                 q.listInstancesStmt,
+		listWeaponsStmt:                   q.listWeaponsStmt,
 	}
 }

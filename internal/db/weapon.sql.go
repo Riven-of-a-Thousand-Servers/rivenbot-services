@@ -46,3 +46,37 @@ func (q *Queries) CreateWeapon(ctx context.Context, arg CreateWeaponParams) erro
 	)
 	return err
 }
+
+const listWeapons = `-- name: ListWeapons :many
+SELECT weapon_hash, icon_url, weapon_name, equipment_slot, damage_type FROM weapon
+ORDER BY weapon_hash
+`
+
+func (q *Queries) ListWeapons(ctx context.Context) ([]Weapon, error) {
+	rows, err := q.query(ctx, q.listWeaponsStmt, listWeapons)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Weapon{}
+	for rows.Next() {
+		var i Weapon
+		if err := rows.Scan(
+			&i.WeaponHash,
+			&i.IconUrl,
+			&i.WeaponName,
+			&i.EquipmentSlot,
+			&i.DamageType,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

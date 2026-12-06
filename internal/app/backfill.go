@@ -87,13 +87,13 @@ func (a *BackfillApp) RunOnce(ctx context.Context, file string) error {
 		a.config.Backfill.Walker.RootDir, file, dirFilters...,
 	)
 	if err != nil {
-		slog.Error("failed to walk and accumulate files", "error", err)
+		slog.Error("failed to accumulate files", "error", err)
 		return err
 	}
 
-	if len(acc) >= 1 {
+	if len(acc) > 1 {
 		slog.Error("Multiple files were matched, once only allows one file to be used at a time", "matches", len(acc), "files", acc)
-		return fmt.Errorf("Too many results from the file argument")
+		return fmt.Errorf("There should only be one file argument")
 	}
 
 	a.tracker, err = telemetry.NewTracker(len(acc))

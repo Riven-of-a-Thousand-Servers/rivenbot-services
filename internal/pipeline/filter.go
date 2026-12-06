@@ -12,7 +12,7 @@ const (
 )
 
 func FilterRaids(item telemetry.Job[bungie.PostGameCarnageReport]) bool {
-	if item.Todo.ActivityDetails.Mode == 4 {
+	if item.Todo.ActivityDetails.Mode == raidMode {
 		return true
 	}
 

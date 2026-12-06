@@ -15,3 +15,7 @@ VALUES (
 ) ON CONFLICT (weapon_hash)
 DO NOTHING
 RETURNING weapon_hash;
+
+-- name: ListWeapons :many
+SELECT * FROM weapon
+ORDER BY weapon_hash;

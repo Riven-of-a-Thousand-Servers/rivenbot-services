@@ -17,6 +17,8 @@ type Querier interface {
 	CreatePgcr(ctx context.Context, arg CreatePgcrParams) error
 	CreateWeapon(ctx context.Context, arg CreateWeaponParams) error
 	IncrementPlayerCounts(ctx context.Context, arg IncrementPlayerCountsParams) error
+	ListInstances(ctx context.Context) ([]Instance, error)
+	ListWeapons(ctx context.Context) ([]Weapon, error)
 }
 
 var _ Querier = (*Queries)(nil)

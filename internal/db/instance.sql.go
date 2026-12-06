@@ -52,3 +52,42 @@ func (q *Queries) CreateInstance(ctx context.Context, arg CreateInstanceParams) 
 	)
 	return err
 }
+
+const listInstances = `-- name: ListInstances :many
+SELECT id, activity_hash, is_fresh, flawless, completed, player_count, duration_seconds, end_time, start_time, created_at FROM instance
+ORDER BY id
+`
+
+func (q *Queries) ListInstances(ctx context.Context) ([]Instance, error) {
+	rows, err := q.query(ctx, q.listInstancesStmt, listInstances)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Instance{}
+	for rows.Next() {
+		var i Instance
+		if err := rows.Scan(
+			&i.ID,
+			&i.ActivityHash,
+			&i.IsFresh,
+			&i.Flawless,
+			&i.Completed,
+			&i.PlayerCount,
+			&i.DurationSeconds,
+			&i.EndTime,
+			&i.StartTime,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

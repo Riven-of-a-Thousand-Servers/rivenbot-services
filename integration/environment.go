@@ -20,6 +20,7 @@ type Execution struct {
 
 func New(pgContainer *postgres.PostgresContainer, cfg *config.Config) (*Execution, error) {
 	cli := app.NewCli(app.WithConfig(cfg))
+	defer cli.Close()
 
 	var genericEntry manifest.Entry = manifest.Entry{
 		DisplayProperties: manifest.DisplayProperties{
@@ -55,6 +56,8 @@ func New(pgContainer *postgres.PostgresContainer, cfg *config.Config) (*Executio
 	if err != nil {
 		return nil, err
 	}
+
+	defer bApp.Close()
 
 	e := &Execution{
 		pgContainer: pgContainer,

@@ -63,6 +63,10 @@ func WalkAndAccumulate(root string, globPattern string, dirFilters ...FilterFunc
 		return nil, err
 	}
 
+	if 0 >= len(entries) {
+		return nil, fmt.Errorf("No matches were found")
+	}
+
 	slices.SortFunc(entries, func(a FileEntry, b FileEntry) int {
 		aName, _, _ := strings.Cut(a.Filename, "-")
 		bName, _, _ := strings.Cut(b.Filename, "-")
