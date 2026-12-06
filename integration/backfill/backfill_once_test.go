@@ -14,9 +14,9 @@ import (
 // 1 character
 // 2 weapons
 func Test_Backfill_RunOnceSucceeds(t *testing.T) {
-	ctx := setupTest(t)
+	ctx, app := setupBackfillTest(t)
+	defer app.Close()
 
-	app := env.Backfill()
 	err := app.RunOnce(ctx, "samples.jsonl.zst")
 	assert.NilError(t, err)
 
@@ -29,7 +29,7 @@ func Test_Backfill_RunOnceSucceeds(t *testing.T) {
 
 	assert.Check(t, len(instances) == 1)
 
-	tracker := env.Backfill().Tracker()
+	tracker := app.Tracker()
 	snap := tracker.SnapshotSummary()
 	assert.Equal(t, snap.App.FilesTotal, int32(1))
 	assert.Equal(t, snap.App.LinesInserted, int32(1))
@@ -37,11 +37,10 @@ func Test_Backfill_RunOnceSucceeds(t *testing.T) {
 }
 
 func Test_Backfill_RunOnceGivesNoErrorsOnRetry(t *testing.T) {
-	ctx := setupTest(t)
+	ctx, app := setupBackfillTest(t)
+	defer app.Close()
 
-	app := env.Backfill()
-
-	conn, err := env.App().DB(ctx)
+	conn, err := env.DB(ctx)
 	assert.NilError(t, err)
 
 	err = app.RunOnce(ctx, "samples.jsonl.zst")
@@ -62,26 +61,26 @@ func Test_Backfill_RunOnceGivesNoErrorsOnRetry(t *testing.T) {
 
 // malformed.jsonl.zst is missing the right quote in the 'isPrivate' property
 func Test_Backfill_RunOnceFailsOnMalformedJson(t *testing.T) {
-	ctx := setupTest(t)
+	ctx, app := setupBackfillTest(t)
+	defer app.Close()
 
-	app := env.Backfill()
 	err := app.RunOnce(ctx, "malformed.jsonl.zst")
 	assert.Check(t, err != nil)
 
-	tracker := env.Backfill().Tracker()
+	tracker := app.Tracker()
 	snap := tracker.SnapshotSummary()
 	assert.Equal(t, snap.App.FilesTotal, int32(1))
 	assert.Equal(t, snap.App.LinesErrored, int32(1))
 }
 
 func Test_Backfill_RunOnceMissingFile(t *testing.T) {
-	ctx := setupTest(t)
+	ctx, app := setupBackfillTest(t)
+	defer app.Close()
 
-	app := env.Backfill()
 	err := app.RunOnce(ctx, "doesnt_exist.jsonl.zst")
 	assert.Check(t, err != nil)
 
-	tracker := env.Backfill().Tracker()
+	tracker := app.Tracker()
 	snap := tracker.SnapshotSummary()
 	assert.Equal(t, snap.App.FilesTotal, int32(0))
 	assert.Equal(t, snap.App.LinesErrored, int32(0))
@@ -90,13 +89,13 @@ func Test_Backfill_RunOnceMissingFile(t *testing.T) {
 }
 
 func Test_Backfill_RunOnceSkipsNonRaid(t *testing.T) {
-	ctx := setupTest(t)
+	ctx, app := setupBackfillTest(t)
+	defer app.Close()
 
-	app := env.Backfill()
 	err := app.RunOnce(ctx, "non_raid.jsonl.zst")
 	assert.NilError(t, err)
 
-	tracker := env.Backfill().Tracker()
+	tracker := app.Tracker()
 	snap := tracker.SnapshotSummary()
 	assert.Equal(t, snap.App.FilesTotal, int32(1))
 	assert.Equal(t, snap.App.LinesErrored, int32(0))

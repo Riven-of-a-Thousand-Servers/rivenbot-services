@@ -77,7 +77,10 @@ func (m *MetricsSampler) Run(ctx context.Context) error {
 
 func (m *MetricsSampler) Close() error {
 	m.closeOnce.Do(func() {
-		close(m.done)
+		if m.done != nil {
+			close(m.done)
+		}
+
 		if err := m.Broker.Shutdown(); err != nil {
 			slog.Error("failed to shutdown metric's sampler broker", "error", err)
 		}

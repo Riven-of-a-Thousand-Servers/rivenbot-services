@@ -169,6 +169,10 @@ func (t *Timeseries[T]) MinMax() (T, T, bool) {
 }
 
 func (t *Timeseries[T]) Close() error {
-	t.closeOnce.Do(func() { close(t.done) })
+	t.closeOnce.Do(func() {
+		if t.done != nil {
+			close(t.done)
+		}
+	})
 	return nil
 }
