@@ -10,10 +10,8 @@ import (
 	"pgcr-processing-service/integration"
 	"pgcr-processing-service/integration/stubs"
 	"pgcr-processing-service/internal/app"
-	"pgcr-processing-service/internal/cache"
 	"pgcr-processing-service/internal/config"
 	"pgcr-processing-service/internal/telemetry"
-	"pgcr-processing-service/internal/types/manifest"
 
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
 )
@@ -84,7 +82,7 @@ func setupBackfillTest(t *testing.T) (context.Context, app.Backfill) {
 	cfg := env.App().Config()
 	cfg.DataDir = t.TempDir()
 
-	stubCache := createStubCache()
+	stubCache := stubs.CreateStubCache()
 	tracker, err := telemetry.NewTracker()
 	if err != nil {
 		t.Fatalf("unable to initialize tracker: %v", err)
@@ -96,38 +94,4 @@ func setupBackfillTest(t *testing.T) (context.Context, app.Backfill) {
 	}
 
 	return ctx, bApp
-}
-
-func createStubCache() cache.ManifestCache[manifest.Entry] {
-	var genericEntry manifest.Entry = manifest.Entry{
-		DisplayProperties: manifest.DisplayProperties{
-			Description: "",
-			Name:        "hello",
-			Icon:        "some-path-here",
-			HasIcon:     true,
-		},
-	}
-
-	var genericWeaponEntry manifest.Entry = manifest.Entry{
-		DisplayProperties: manifest.DisplayProperties{
-			Description: "",
-			Name:        "Bad Juju",
-			Icon:        "",
-			HasIcon:     false,
-		},
-		EquippingBlock: manifest.EquippingBlock{
-			EquipmentSlotTypeHash: 1111111111111,
-			AmmoType:              1,
-		},
-	}
-
-	stubCache := stubs.NewStubCache(map[string]manifest.Entry{
-		"1441982566": genericEntry,
-		"2271682572": genericEntry,
-		"898834093":  genericEntry,
-		"2807687156": genericWeaponEntry,
-		"2742838700": genericWeaponEntry,
-	})
-
-	return stubCache
 }
