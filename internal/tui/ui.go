@@ -19,8 +19,7 @@ import (
 )
 
 const (
-	rowsPerFile = 10_000_000
-	tuiRender   = 270 * time.Millisecond
+	tuiRender = 270 * time.Millisecond
 )
 
 type uiState int
@@ -40,7 +39,7 @@ func mainTick() tea.Cmd {
 }
 
 type Model struct {
-	tracker *telemetry.Tracker
+	snapshotter telemetry.Snapshotter
 
 	tasks   []telemetry.TaskView
 	gauges  []telemetry.GaugeView
@@ -48,7 +47,7 @@ type Model struct {
 
 	logs   []string
 	state  uiState
-	layout layout
+	layout runLayout
 
 	width, height int
 	cacheStageMsg string
@@ -59,13 +58,13 @@ type Model struct {
 	cancelFunc context.CancelFunc
 }
 
-func NewModel(tracker *telemetry.Tracker, cancelFunc context.CancelFunc) Model {
+func NewModel(tracker telemetry.Snapshotter, cancelFunc context.CancelFunc) Model {
 	spinner := spinner.New(
 		spinner.WithSpinner(spinner.Dot))
 
 	return Model{
-		tracker: tracker,
-		spinner: spinner,
+		snapshotter: tracker,
+		spinner:     spinner,
 
 		state:      cacheWarming,
 		table:      newTable(),
@@ -83,13 +82,13 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
-		m.layout = computeLayout(m.width, m.height)
+		m.layout = computeMainLayout(m.width, m.height)
 	case MainPaneTickMsg:
 		if m.state == datasetProcessing {
-			m.tasks = m.tracker.SnapshotTasks()
-			m.logs = m.tracker.SnapshotLogs(m.layout.logsInnerH) // -2 is from the border at the top/bottom
-			m.gauges = m.tracker.SnapshotGauges()
-			m.summary = m.tracker.SnapshotSummary()
+			m.tasks = m.snapshotter.SnapshotTasks()
+			m.logs = m.snapshotter.SnapshotLogs(m.layout.logsInnerH) // -2 is from the border at the top/bottom
+			m.gauges = m.snapshotter.SnapshotGauges()
+			m.summary = m.snapshotter.SnapshotSummary()
 		}
 
 		cmds = append(cmds, mainTick())

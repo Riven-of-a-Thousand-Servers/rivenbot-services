@@ -56,7 +56,11 @@ func NewBackfill(cfg *config.Config, memcache cache.ManifestCache[manifest.Entry
 	return bApp, nil
 }
 
-func (a *BackfillApp) RunOnce(ctx context.Context, file string) error {
+type RunOnceOptions struct {
+	Headless bool
+}
+
+func (a *BackfillApp) RunOnce(ctx context.Context, file string, opts RunOnceOptions) error {
 	var err error
 	quarantineFilepath := filepath.Join(a.config.DataDir, a.config.Backfill.DeadLetter.Filename)
 	a.quarantineFile, err = os.OpenFile(quarantineFilepath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)

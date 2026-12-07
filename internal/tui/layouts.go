@@ -1,17 +1,27 @@
 package ui
 
-type layout struct {
+// TODO: What do I wanna see from just one file?
+// 1. Each individual line...and if it failed or not
+type singleRunLayout struct {
 	filesW, logsW int
-	logsInnerH    int
-	logsInnerW    int
-	topH          int
-	runtimeW      int
-	runtimeH      int
-	gaugeW        int
-	gaugeH        int
 }
 
-func computeLayout(width, height int) layout {
+type runLayout struct {
+	// Main width for the files pane and logs pane
+	// which are placed next to each other
+	filesW, logsW int
+
+	//
+	logsInnerH int
+	logsInnerW int
+	topH       int
+	runtimeW   int
+	runtimeH   int
+	gaugeW     int
+	gaugeH     int
+}
+
+func computeMainLayout(width, height int) runLayout {
 	const (
 		gaugeH, runtimeH = 7, 7
 		footerH          = 1
@@ -27,7 +37,7 @@ func computeLayout(width, height int) layout {
 	logsInnerH := max(0, topH-2)
 	logsInnerW := max(0, logsW-2)
 
-	return layout{
+	return runLayout{
 		filesW:     filesW,
 		logsW:      logsW,
 		topH:       topH,

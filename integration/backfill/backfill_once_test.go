@@ -3,6 +3,7 @@ package backfill
 import (
 	"testing"
 
+	"pgcr-processing-service/internal/app"
 	"pgcr-processing-service/internal/db"
 
 	"gotest.tools/v3/assert"
@@ -14,10 +15,10 @@ import (
 // 1 character
 // 2 weapons
 func Test_Backfill_RunOnceSucceeds(t *testing.T) {
-	ctx, app := setupBackfillTest(t)
-	defer app.Close()
+	ctx, b := setupBackfillTest(t)
+	defer b.Close()
 
-	err := app.RunOnce(ctx, "samples.jsonl.zst")
+	err := b.RunOnce(ctx, "samples.jsonl.zst", app.RunOnceOptions{})
 	assert.NilError(t, err)
 
 	conn, err := env.App().DB(ctx)
@@ -29,7 +30,7 @@ func Test_Backfill_RunOnceSucceeds(t *testing.T) {
 
 	assert.Check(t, len(instances) == 1)
 
-	tracker := app.Tracker()
+	tracker := b.Tracker()
 	snap := tracker.SnapshotSummary()
 	assert.Equal(t, snap.App.FilesTotal, int32(1))
 	assert.Equal(t, snap.App.LinesInserted, int32(1))
@@ -37,16 +38,16 @@ func Test_Backfill_RunOnceSucceeds(t *testing.T) {
 }
 
 func Test_Backfill_RunOnceGivesNoErrorsOnRetry(t *testing.T) {
-	ctx, app := setupBackfillTest(t)
-	defer app.Close()
+	ctx, bApp := setupBackfillTest(t)
+	defer bApp.Close()
 
 	conn, err := env.DB(ctx)
 	assert.NilError(t, err)
 
-	err = app.RunOnce(ctx, "samples.jsonl.zst")
+	err = bApp.RunOnce(ctx, "samples.jsonl.zst", app.RunOnceOptions{})
 	assert.NilError(t, err)
 
-	err = app.RunOnce(ctx, "samples.jsonl.zst")
+	err = bApp.RunOnce(ctx, "samples.jsonl.zst", app.RunOnceOptions{})
 	assert.NilError(t, err)
 
 	queries := db.New(conn)
@@ -61,26 +62,26 @@ func Test_Backfill_RunOnceGivesNoErrorsOnRetry(t *testing.T) {
 
 // malformed.jsonl.zst is missing the right quote in the 'isPrivate' property
 func Test_Backfill_RunOnceFailsOnMalformedJson(t *testing.T) {
-	ctx, app := setupBackfillTest(t)
-	defer app.Close()
+	ctx, bApp := setupBackfillTest(t)
+	defer bApp.Close()
 
-	err := app.RunOnce(ctx, "malformed.jsonl.zst")
+	err := bApp.RunOnce(ctx, "malformed.jsonl.zst", app.RunOnceOptions{})
 	assert.Check(t, err != nil)
 
-	tracker := app.Tracker()
+	tracker := bApp.Tracker()
 	snap := tracker.SnapshotSummary()
 	assert.Equal(t, snap.App.FilesTotal, int32(1))
 	assert.Equal(t, snap.App.LinesErrored, int32(1))
 }
 
 func Test_Backfill_RunOnceMissingFile(t *testing.T) {
-	ctx, app := setupBackfillTest(t)
-	defer app.Close()
+	ctx, bApp := setupBackfillTest(t)
+	defer bApp.Close()
 
-	err := app.RunOnce(ctx, "doesnt_exist.jsonl.zst")
+	err := bApp.RunOnce(ctx, "doesnt_exist.jsonl.zst", app.RunOnceOptions{})
 	assert.Check(t, err != nil)
 
-	tracker := app.Tracker()
+	tracker := bApp.Tracker()
 	snap := tracker.SnapshotSummary()
 	assert.Equal(t, snap.App.FilesTotal, int32(0))
 	assert.Equal(t, snap.App.LinesErrored, int32(0))
@@ -89,13 +90,13 @@ func Test_Backfill_RunOnceMissingFile(t *testing.T) {
 }
 
 func Test_Backfill_RunOnceSkipsNonRaid(t *testing.T) {
-	ctx, app := setupBackfillTest(t)
-	defer app.Close()
+	ctx, bApp := setupBackfillTest(t)
+	defer bApp.Close()
 
-	err := app.RunOnce(ctx, "non_raid.jsonl.zst")
+	err := bApp.RunOnce(ctx, "non_raid.jsonl.zst", app.RunOnceOptions{})
 	assert.NilError(t, err)
 
-	tracker := app.Tracker()
+	tracker := bApp.Tracker()
 	snap := tracker.SnapshotSummary()
 	assert.Equal(t, snap.App.FilesTotal, int32(1))
 	assert.Equal(t, snap.App.LinesErrored, int32(0))

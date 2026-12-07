@@ -12,6 +12,13 @@ import (
 	"pgcr-processing-service/internal/log"
 )
 
+type Snapshotter interface {
+	SnapshotTasks() []TaskView
+	SnapshotLogs(n int) []string
+	SnapshotGauges() []GaugeView
+	SnapshotSummary() Summary
+}
+
 type Tracker struct {
 	logBuf     *log.Ring[log.LogEntry]
 	mu         sync.RWMutex

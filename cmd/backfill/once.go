@@ -1,6 +1,7 @@
 package backfill
 
 import (
+	"context"
 	"fmt"
 	"io/fs"
 	"path/filepath"
@@ -12,7 +13,12 @@ import (
 	"github.com/spf13/cobra"
 )
 
+type RunOnceOpts struct {
+	Headless bool
+}
+
 func newOnceCommand(b app.Backfill) *cobra.Command {
+	var opts RunOnceOpts
 	cmd := &cobra.Command{
 		Use:               "once [OPTIONS] [FILE]",
 		Short:             "Process a single dataset file for backfilling",
@@ -25,11 +31,21 @@ func newOnceCommand(b app.Backfill) *cobra.Command {
 				return fmt.Errorf("Argument must be an existing file")
 			}
 
-			return b.RunOnce(cmd.Context(), file)
+			return RunRunOnce(cmd.Context(), b, opts, file)
 		},
 	}
 
+	flags := cmd.Flags()
+	flags.BoolVarP(&opts.Headless, "headless", "h", true, "If TUI is enabled or disabled")
+
 	return cmd
+}
+
+func RunRunOnce(ctx context.Context, bApp app.Backfill, opts RunOnceOpts, arg string) error {
+	runOnceOpts := app.RunOnceOptions{
+		Headless: opts.Headless,
+	}
+	return bApp.RunOnce(ctx, arg, runOnceOpts)
 }
 
 func completeDatasetFiles(cmd *cobra.Command, args []string, toComplete string) ([]cobra.Completion, cobra.ShellCompDirective) {

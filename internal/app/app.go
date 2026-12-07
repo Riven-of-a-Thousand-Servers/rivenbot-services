@@ -19,7 +19,7 @@ type App interface {
 }
 
 type Backfill interface {
-	RunOnce(ctx context.Context, file string) error
+	RunOnce(ctx context.Context, file string, opts RunOnceOptions) error
 	Tracker() *telemetry.Tracker
 	Close() error
 }
