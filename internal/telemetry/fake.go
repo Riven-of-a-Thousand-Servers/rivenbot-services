@@ -40,29 +40,36 @@ func NewFakeSnapshotter() Snapshotter {
 }
 
 func RealisticValues(min, max, base float64) GaugeFunc {
-	tick := 0
-	spike := 0.0
-	return func() (gaugeLen int, gaugeCap int) {
-		// Used to measure random spikes
-		spikeRand := rand.Float64()
+	const period = 300.0
+	amplitude := (0.5 * base)
+	rangeSize := max - min
 
-		// How long the wave takes from 0 to 2pi
-		period := 300.0
+	var (
+		tick  int
+		value = base
+		spike float64
+	)
+
+	return func() (gaugeLen int, gaugeCap int) {
+		tick++
 
 		// How high/low will the wave go when sine = 1 and sine = -1
-		amplitude := (0.5 * base)
-		span := math.Sin(2*math.Pi*float64(tick)/period)*amplitude + float64(base)
+		target := math.Sin(2*math.Pi*float64(tick)/period)*amplitude + base
 
 		// Add some random gaussian distributed value and only manipulate the stddev
 		// sample = rand.NormFloat64() * stddev + mean (We're not using mean here)
-		kick := rand.NormFloat64() * 20.4
-		spring := 0.1 * (base - span)
-
-		span += kick + spring
+		spring := 0.1 * (target - value)
+		kick := rand.NormFloat64() * 0.1 * rangeSize
+		value += spring + kick
 
 		spike *= 0.85
 		if rand.Float64() < 0.02 {
 			spike += (0.05 + rand.Float64()*0.10) * base
 		}
+
+		value += kick + spring
+
+		v := math.Max(min, math.Min(max, value+spike))
+		return int(v), int(max)
 	}
 }
