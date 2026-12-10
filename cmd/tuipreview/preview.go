@@ -16,7 +16,7 @@ func NewPreviewCommand() *cobra.Command {
 		Long: `This command lets you peer into how the TUI will look like in several
 places`,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			fake := telemetry.NewFakeSnapshotter()
+			fake := telemetry.NewFakeSnapshotter(3, 100)
 			prog := tea.NewProgram(ui.NewModel(fake, nil))
 
 			wg, _ := errgroup.WithContext(cmd.Context())

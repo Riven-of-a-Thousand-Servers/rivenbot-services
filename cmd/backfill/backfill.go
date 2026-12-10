@@ -27,7 +27,7 @@ func NewCommand(a app.App) *cobra.Command {
 		slog.Error("failed to instantiate telemetry tracker", "error", err)
 		os.Exit(1)
 	}
-	memcache := cache.NewInMemoryCache(config.Backfill.Processor.ApiKey)
+	memcache := cache.NewInMemoryCache()
 	bApp, err := app.NewBackfill(config, memcache, tracker)
 	if err != nil {
 		slog.Error("error creating backfill", "error", err)

@@ -36,8 +36,14 @@ type Database struct {
 	URL string `json:"url,omitempty"`
 }
 
-func Default() *Config {
+func Default() (*Config, error) {
+	dataDir, err := os.UserConfigDir()
+	if err != nil {
+		return nil, fmt.Errorf("unable to get the user's default config directory")
+	}
+
 	return &Config{
+		DataDir: filepath.Join(dataDir, "rivenbot"),
 		Logging: Logging{FileName: "rivenbot.log"},
 		Backfill: Backfill{
 			TuiEnabled: true,
@@ -45,7 +51,7 @@ func Default() *Config {
 			Walker:     FileWalker{Filepattern: "*.zst"},
 			Processor:  Processor{Workers: 1},
 		},
-	}
+	}, nil
 }
 
 func (c *Config) Defaults() {
@@ -118,7 +124,10 @@ func Init() (*Config, error) {
 		return existing, nil
 	}
 
-	cfg := Default()
+	cfg, err := Default()
+	if err != nil {
+		return nil, err
+	}
 
 	cwd, err := os.Getwd()
 	if err != nil {

@@ -27,7 +27,7 @@ func (s *StubCache) Get(ctx context.Context, hash string, entity manifest.Entity
 }
 
 // Init implements [cache.ManifestCache].
-func (s *StubCache) Init(context.Context, ...manifest.EntityDefinition) error {
+func (s *StubCache) Init(context.Context, string, ...manifest.EntityDefinition) error {
 	// Nothing to do here
 	return nil
 }

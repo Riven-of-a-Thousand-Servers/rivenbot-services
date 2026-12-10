@@ -28,10 +28,6 @@ func New(cache cache.ManifestCache[manifest.Entry]) *PgcrMapper {
 	}
 }
 
-const (
-	pstTimezone string = "America/Los_Angeles"
-)
-
 func (m *PgcrMapper) MapToDestinyPlayers(pgcr bungie.PostGameCarnageReport) []db.CreateDestinyPlayerParams {
 	players := getUniquePlayers(pgcr)
 	entities := make([]db.CreateDestinyPlayerParams, 0, len(players))

@@ -113,7 +113,7 @@ func (a *BackfillApp) RunOnce(ctx context.Context, file string, opts RunOnceOpti
 		return fmt.Errorf("API key not set for the current config")
 	}
 
-	if err := a.cache.Init(ctx, manifest.InventoryItemDefinition,
+	if err := a.cache.Init(ctx, apiKey, manifest.InventoryItemDefinition,
 		manifest.ActivityDefinition,
 		manifest.DestinationDefinition,
 		manifest.EquipmentSlotDefinition,
