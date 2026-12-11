@@ -11,6 +11,7 @@ import (
 )
 
 const (
+	xdgConfigDir         = ".config"
 	configFileName       = "config.json"
 	configDirName        = ".rivenbot"
 	logFileName          = "rivenbot.log"
@@ -37,13 +38,13 @@ type Database struct {
 }
 
 func Default() (*Config, error) {
-	dataDir, err := os.UserConfigDir()
+	homeDir, err := os.UserHomeDir()
 	if err != nil {
-		return nil, fmt.Errorf("unable to get the user's default config directory")
+		return nil, fmt.Errorf("unable to get the user's home directory")
 	}
 
 	return &Config{
-		DataDir: filepath.Join(dataDir, "rivenbot"),
+		DataDir: filepath.Join(homeDir, ".config", "rivenbot"),
 		Logging: Logging{FileName: "rivenbot.log"},
 		Backfill: Backfill{
 			TuiEnabled: true,
@@ -85,8 +86,8 @@ func candidatePaths() ([]string, error) {
 		return nil, fmt.Errorf("failed to get user's home directory: %v", err)
 	}
 
-	if xdg, err := os.UserConfigDir(); err == nil {
-		paths = append(paths, filepath.Join(xdg, "rivenbot", configFileName))
+	if homeDir, err := os.UserHomeDir(); err == nil {
+		paths = append(paths, filepath.Join(homeDir, "rivenbot", configFileName))
 	} else {
 		return nil, fmt.Errorf("failed to fetch user config directory: %v", err)
 	}
@@ -134,8 +135,8 @@ func Init() (*Config, error) {
 		return nil, err
 	}
 
-	dir := filepath.Join(cwd, configDirName)
-	if err := os.Mkdir(dir, 0o755); err != nil {
+	configDir := filepath.Join(cwd, configDirName)
+	if err := os.Mkdir(configDir, 0o755); err != nil {
 		return nil, err
 	}
 
@@ -145,7 +146,7 @@ func Init() (*Config, error) {
 	}
 	data = append(data, '\n')
 
-	if err := utils.AtomicFileWrite(filepath.Join(dir, configFileName), data, 0o644); err != nil {
+	if err := utils.AtomicFileWrite(filepath.Join(configDir, configFileName), data, 0o644); err != nil {
 		return nil, err
 	}
 

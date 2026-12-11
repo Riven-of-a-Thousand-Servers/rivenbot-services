@@ -75,7 +75,7 @@ func (c *Cli) Initialize() error {
 		}
 	}
 
-	if err := os.MkdirAll(c.cfg.DataDir, 0o644); err != nil {
+	if err := os.MkdirAll(c.cfg.DataDir, 0o744); err != nil {
 		return fmt.Errorf("unable to create data directory for Rivenbot: %v", err)
 	}
 
