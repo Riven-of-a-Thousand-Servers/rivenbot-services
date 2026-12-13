@@ -6,6 +6,8 @@ import (
 	"math"
 	"math/rand/v2"
 	"time"
+
+	"pgcr-processing-service/internal/log"
 )
 
 type fakeSnapshotter struct {
@@ -13,7 +15,9 @@ type fakeSnapshotter struct {
 	startedAt time.Time
 	gauges    []Gauge
 	tasks     []*Task
+	ringBuf   *log.Ring[string]
 
+	ctx            context.Context
 	cancelFunc     context.CancelFunc
 	readThroughput float64
 	filesTotal     int
@@ -22,6 +26,24 @@ type fakeSnapshotter struct {
 	linesInserted  int
 	linesSkipped   int
 	linesErrored   int
+}
+
+var mockLogs = []string{
+	"[INFO]  2026-12-12T16:01:02Z subsystem=flux-capacitor status=nominal temp=42.8C",
+	"[DEBUG] 2026-12-12T16:01:04Z reticulating splines... 100% complete (14ms)",
+	"[WARN]  2026-12-12T16:01:07Z cache_miss key=user_session_99482a fallback=disk",
+	"[INFO]  2026-12-12T16:01:11Z worker-04 picked up job_id=8f92c1b0 queue=default",
+	"[TRACE] 2026-12-12T16:01:13Z handshake ACK from 10.240.12.88:5432 (rtt=1.2ms)",
+	"[ERROR] 2026-12-12T16:01:15Z failed to frobnicate widget: EOF on pipe 0x04",
+	"[INFO]  2026-12-12T16:01:19Z garbage collection freed 128MB in 3.4ms",
+	"[DEBUG] 2026-12-12T16:01:22Z packet_rx bytes=4096 checksum=0xDEADBEEF valid=true",
+	"[WARN]  2026-12-12T16:01:26Z high latency detected on shard-02 (210ms > 150ms)",
+	"[INFO]  2026-12-12T16:01:29Z healthcheck passed: all 12 microservices responding",
+	"[TRACE] 2026-12-12T16:01:31Z mutex lock acquired by goroutine 419 (held 42µs)",
+	"[INFO]  2026-12-12T16:01:35Z sync completed: 842 records upserted, 0 skipped",
+	"[ERROR] 2026-12-12T16:01:38Z timeout waiting for quantum-entangler after 5000ms",
+	"[INFO]  2026-12-12T16:01:41Z retrying connection to upstream-proxy (attempt 1/3)",
+	"[DEBUG] 2026-12-12T16:01:44Z buffer flush triggered: threshold 80% reached",
 }
 
 // SnapshotGauges implements [Snapshotter].
@@ -35,7 +57,17 @@ func (f *fakeSnapshotter) SnapshotGauges() []GaugeView {
 
 // SnapshotLogs implements [Snapshotter].
 func (f *fakeSnapshotter) SnapshotLogs(n int) []string {
-	panic("unimplemented")
+	timer := time.NewTimer(randomDuration())
+	defer timer.Stop()
+	for {
+		select {
+		case <-f.ctx.Done():
+			return nil
+		case <-timer.C:
+			f.ringBuf.Push(mockLogs[rand.IntN(len(mockLogs))])
+			return f.ringBuf.Last(50)
+		}
+	}
 }
 
 // SnapshotSummary implements [Snapshotter].
@@ -92,6 +124,7 @@ func NewFakeSnapshotter(numGauges int, numTasks int) Snapshotter {
 	}
 
 	f := &fakeSnapshotter{
+		ringBuf:    log.NewRing[string](100),
 		gauges:     gauges,
 		cancelFunc: cancel,
 		ticker:     *time.NewTicker(10 * time.Second),
@@ -186,4 +219,9 @@ func RealisticValues(min, max, base float64) GaugeFunc {
 		v := math.Max(min, math.Min(max, value+spike))
 		return int(v), int(max)
 	}
+}
+
+func randomDuration() time.Duration {
+	seconds := 15 + rand.IntN(10)
+	return time.Duration(seconds) * time.Second
 }

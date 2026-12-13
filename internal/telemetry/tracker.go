@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"slices"
 	"sync"
@@ -17,6 +18,7 @@ type Snapshotter interface {
 	SnapshotLogs(n int) []string
 	SnapshotGauges() []GaugeView
 	SnapshotSummary() Summary
+	io.Closer
 }
 
 type Tracker struct {
@@ -51,6 +53,8 @@ type Tracker struct {
 	gauges    []Gauge
 	tasks     []*Task
 }
+
+var _ Snapshotter = (*Tracker)(nil)
 
 type Summary struct {
 	App     AppStats
