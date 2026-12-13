@@ -55,18 +55,16 @@ func (f *fakeSnapshotter) SnapshotGauges() []GaugeView {
 	return views
 }
 
-// SnapshotLogs implements [Snapshotter].
+// TODO: This needs to go in a separate goroutine
 func (f *fakeSnapshotter) SnapshotLogs(n int) []string {
 	timer := time.NewTimer(randomDuration())
 	defer timer.Stop()
-	for {
-		select {
-		case <-f.ctx.Done():
-			return nil
-		case <-timer.C:
-			f.ringBuf.Push(mockLogs[rand.IntN(len(mockLogs))])
-			return f.ringBuf.Last(50)
-		}
+	select {
+	case <-f.ctx.Done():
+		return nil
+	case <-timer.C:
+		f.ringBuf.Push(mockLogs[rand.IntN(len(mockLogs))])
+		return f.ringBuf.Last(50)
 	}
 }
 
