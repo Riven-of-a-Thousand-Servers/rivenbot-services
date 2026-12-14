@@ -3,6 +3,7 @@ package cmd
 import (
 	"pgcr-processing-service/cmd/backfill"
 	"pgcr-processing-service/cmd/config"
+	"pgcr-processing-service/cmd/tuipreview"
 	"pgcr-processing-service/internal/app"
 
 	"github.com/spf13/cobra"
@@ -23,6 +24,7 @@ func NewRootCommand(cli *app.Cli) *cobra.Command {
 
 	cmd.AddCommand(config.NewCommand(cli))
 	cmd.AddCommand(backfill.NewCommand(cli))
+	cmd.AddCommand(tuipreview.NewPreviewCommand())
 
 	return cmd
 }

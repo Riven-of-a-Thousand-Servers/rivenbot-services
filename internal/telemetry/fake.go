@@ -17,7 +17,6 @@ type fakeSnapshotter struct {
 	tasks     []*Task
 	ringBuf   *log.Ring[string]
 
-	ctx            context.Context
 	cancelFunc     context.CancelFunc
 	readThroughput float64
 	filesTotal     int
@@ -27,6 +26,8 @@ type fakeSnapshotter struct {
 	linesSkipped   int
 	linesErrored   int
 }
+
+var _ Snapshotter = (*fakeSnapshotter)(nil)
 
 var mockLogs = []string{
 	"[INFO]  2026-12-12T16:01:02Z subsystem=flux-capacitor status=nominal temp=42.8C",
@@ -57,15 +58,7 @@ func (f *fakeSnapshotter) SnapshotGauges() []GaugeView {
 
 // TODO: This needs to go in a separate goroutine
 func (f *fakeSnapshotter) SnapshotLogs(n int) []string {
-	timer := time.NewTimer(randomDuration())
-	defer timer.Stop()
-	select {
-	case <-f.ctx.Done():
-		return nil
-	case <-timer.C:
-		f.ringBuf.Push(mockLogs[rand.IntN(len(mockLogs))])
-		return f.ringBuf.Last(50)
-	}
+	return f.ringBuf.Last(50)
 }
 
 // SnapshotSummary implements [Snapshotter].
@@ -107,10 +100,8 @@ func (f *fakeSnapshotter) SnapshotTasks() []TaskView {
 	return taskViews
 }
 
-var _ Snapshotter = (*fakeSnapshotter)(nil)
-
-func NewFakeSnapshotter(numGauges int, numTasks int) Snapshotter {
-	ctx, cancel := context.WithCancel(context.Background())
+func NewFakeSnapshotterCtx(ctx context.Context, numGauges int, numTasks int) *fakeSnapshotter {
+	ctx, cancel := context.WithCancel(ctx)
 	var gauges []Gauge
 	for n := range numGauges {
 		gauges = append(gauges, Gauge{
@@ -129,58 +120,76 @@ func NewFakeSnapshotter(numGauges int, numTasks int) Snapshotter {
 		tasks:      make([]*Task, numTasks),
 	}
 
-	// Simulate tasks coming in and finishing
-	go func(ctx context.Context) {
-		var curr *Task
-		var count int
-		ticker := time.NewTicker(100 * time.Millisecond)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-ticker.C:
-				if curr == nil {
-					count++
-
-					t := &Task{
-						Filename:   fmt.Sprintf("File %d.jsonl.zst", count+1),
-						StartedAt:  time.Now(),
-						LinesTotal: 10_000_000,
-						LinesDone:  0,
-					}
-					t.State.Store(int32(2))
-					curr = t
-					f.tasks = append(f.tasks, t)
-				}
-
-				t := curr
-
-				step := min(200_000+rand.IntN(100_000), t.LinesTotal-int(t.LinesRead.Load()))
-
-				ins := step * 70 / 100
-				skip := step * 29 / 100
-				t.LinesRead.Add(int32(step))
-				t.Inserted.Add(int32(ins))
-				t.Skipped.Add(int32(skip))
-				t.Errored.Add(int32(step - ins - skip))
-				t.BytesRead.Add(int64(step) * 100)
-
-				if int(t.LinesRead.Load()) >= t.LinesTotal {
-					t.State.Store(int32(4))
-					t.FinishedAt = time.Now()
-					curr = nil
-				}
-			}
-		}
-	}(ctx)
+	go f.simulateLogs(ctx)
+	go f.simulateTasks(ctx)
 
 	return f
 }
 
+func (f *fakeSnapshotter) simulateLogs(ctx context.Context) {
+	for {
+		timer := time.NewTimer(randomDuration())
+		defer timer.Stop()
+		select {
+		case <-ctx.Done():
+			return
+		case <-timer.C:
+			f.ringBuf.Push(mockLogs[rand.IntN(len(mockLogs))])
+			timer.Reset(randomDuration())
+		}
+	}
+}
+
+func (f *fakeSnapshotter) simulateTasks(ctx context.Context) {
+	var curr *Task
+	var count int
+	ticker := time.NewTicker(100 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if curr == nil {
+				count++
+
+				t := &Task{
+					Filename:   fmt.Sprintf("File %d.jsonl.zst", count+1),
+					StartedAt:  time.Now(),
+					LinesTotal: 10_000_000,
+					LinesDone:  0,
+				}
+				t.State.Store(int32(2))
+				curr = t
+				f.tasks = append(f.tasks, t)
+			}
+
+			t := curr
+
+			step := min(200_000+rand.IntN(100_000), t.LinesTotal-int(t.LinesRead.Load()))
+
+			ins := step * 70 / 100
+			skip := step * 29 / 100
+			t.LinesRead.Add(int32(step))
+			t.Inserted.Add(int32(ins))
+			t.Skipped.Add(int32(skip))
+			t.Errored.Add(int32(step - ins - skip))
+			t.BytesRead.Add(int64(step) * 100)
+
+			if int(t.LinesRead.Load()) >= t.LinesTotal {
+				t.State.Store(int32(4))
+				t.FinishedAt = time.Now()
+				curr = nil
+			}
+		}
+	}
+}
+
 func (f *fakeSnapshotter) Close() error {
 	f.ticker.Stop()
-	f.cancelFunc()
+	if f.cancelFunc != nil {
+		f.cancelFunc()
+	}
 	return nil
 }
 
@@ -220,6 +229,6 @@ func RealisticValues(min, max, base float64) GaugeFunc {
 }
 
 func randomDuration() time.Duration {
-	seconds := 15 + rand.IntN(10)
+	seconds := 45 + rand.IntN(15)
 	return time.Duration(seconds) * time.Second
 }

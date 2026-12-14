@@ -54,17 +54,19 @@ type Model struct {
 
 	spinner spinner.Model
 	table   table.Model
+	debug   bool
 
 	cancelFunc context.CancelFunc
 }
 
-func NewModel(tracker telemetry.Snapshotter, cancelFunc context.CancelFunc) Model {
+func NewModel(tracker telemetry.Snapshotter, cancelFunc context.CancelFunc, debug bool) Model {
 	spinner := spinner.New(
 		spinner.WithSpinner(spinner.Dot))
 
 	return Model{
 		snapshotter: tracker,
 		spinner:     spinner,
+		debug:       debug,
 
 		state:      cacheWarming,
 		table:      newTable(),
@@ -148,6 +150,10 @@ func (m Model) View() tea.View {
 	case cacheWarming:
 		s := "\nStarting...\n"
 		s += fmt.Sprintf("\n%s %s", m.spinner.View(), m.cacheStageMsg)
+		if m.debug {
+			// TODO: Show some keybinds here at the bottom of the screen for sending different
+			// signals to the cache warming sequence
+		}
 		return tea.NewView(s)
 	case datasetProcessing:
 		var v tea.View
