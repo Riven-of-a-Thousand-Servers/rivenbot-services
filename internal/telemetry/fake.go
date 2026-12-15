@@ -47,7 +47,6 @@ var mockLogs = []string{
 	"[DEBUG] 2026-12-12T16:01:44Z buffer flush triggered: threshold 80% reached",
 }
 
-// SnapshotGauges implements [Snapshotter].
 func (f *fakeSnapshotter) SnapshotGauges() []GaugeView {
 	var views []GaugeView
 	for _, g := range f.gauges {
@@ -56,7 +55,6 @@ func (f *fakeSnapshotter) SnapshotGauges() []GaugeView {
 	return views
 }
 
-// TODO: This needs to go in a separate goroutine
 func (f *fakeSnapshotter) SnapshotLogs(n int) []string {
 	return f.ringBuf.Last(50)
 }
@@ -117,7 +115,7 @@ func NewFakeSnapshotterCtx(ctx context.Context, numGauges int, numTasks int) *fa
 		gauges:     gauges,
 		cancelFunc: cancel,
 		ticker:     *time.NewTicker(10 * time.Second),
-		tasks:      make([]*Task, numTasks),
+		tasks:      make([]*Task, 0, numTasks),
 	}
 
 	go f.simulateLogs(ctx)

@@ -47,10 +47,11 @@ type Model struct {
 
 	logs   []string
 	state  uiState
-	layout runLayout
+	layout tuiLayout
 
+	// Total terminal width and height
 	width, height int
-	cacheStageMsg string
+	cacheStage    string
 
 	spinner spinner.Model
 	table   table.Model
@@ -74,7 +75,6 @@ func NewModel(tracker telemetry.Snapshotter, cancelFunc context.CancelFunc, debu
 	}
 }
 
-// Start listening for broker events
 func (m Model) Init() tea.Cmd {
 	return tea.Batch(mainTick(), m.spinner.Tick)
 }
@@ -84,7 +84,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
-		m.layout = computeMainLayout(m.width, m.height)
+		m.layout = computeMainLayout(msg.Width, msg.Height)
 	case MainPaneTickMsg:
 		if m.state == datasetProcessing {
 			m.tasks = m.snapshotter.SnapshotTasks()
@@ -96,11 +96,22 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		cmds = append(cmds, mainTick())
 	case tea.KeyPressMsg:
 		switch msg.String() {
+		case "n":
+			if m.debug {
+				cmds = append(cmds, func() tea.Msg {
+					return GetNext()
+				})
+			}
+		case "p":
+			if m.debug {
+				cmds = append(cmds, func() tea.Msg {
+					return GetPrevious()
+				})
+			}
 		case "q", "ctrl+c":
 			m.cancelFunc()
 			cmds = append(cmds, tea.Quit)
 		}
-
 	case spinner.TickMsg:
 		var cmd tea.Cmd
 		m.spinner, cmd = m.spinner.Update(msg)
@@ -108,17 +119,17 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			cmds = append(cmds, cmd)
 		}
 		// Cache warming events
-	case pubsub.Event[cache.CacheEvent]:
+	case pubsub.Event[cache.Event]:
 		switch msg.Type {
 		case pubsub.CacheStarted:
 			m.state = cacheWarming
-			m.cacheStageMsg = "Initializing cache..."
+			m.cacheStage = "Initializing cache..."
 			cmds = append(cmds, m.spinner.Tick) // Initialize spinner
 		case pubsub.CacheLoading:
-			m.cacheStageMsg = fmt.Sprintf("Fetching %s", msg.Payload.CurrentDefinition.String())
+			m.cacheStage = fmt.Sprintf("Fetching %s", msg.Payload.CurrentDefinition.String())
 		case pubsub.CacheFinished:
 			// Cache warming finished, now moving to datasetProcessing
-			m.cacheStageMsg = fmt.Sprintf("Finished warming up the cache with %d entries", msg.Payload.Size)
+			m.cacheStage = fmt.Sprintf("Finished warming up the cache with %d entries", msg.Payload.Size)
 			m.state = datasetProcessing
 		}
 	}
@@ -148,13 +159,27 @@ func (m Model) View() tea.View {
 
 	switch m.state {
 	case cacheWarming:
-		s := "\nStarting...\n"
-		s += fmt.Sprintf("\n%s %s", m.spinner.View(), m.cacheStageMsg)
+		var v tea.View
+		v.AltScreen = true
+
+		banner := createPane(m.width, m.layout.previewBannerH)
+		keymaps := createPane(m.width, m.layout.previewKeymapsH)
+
+		bannerContent := banner.
+			AlignHorizontal(lipgloss.Center).
+			AlignVertical(lipgloss.Center).
+			Render(fmt.Sprintf("%s\n\n%s %s", BackfillBanner, m.spinner.View(), m.cacheStage))
+
 		if m.debug {
-			// TODO: Show some keybinds here at the bottom of the screen for sending different
-			// signals to the cache warming sequence
+			// If debugging, add debugging key maps
+			keymapsContent := keymaps.AlignHorizontal(lipgloss.Left).
+				Render("n: Next Event • p: Previous Event • q: Quit")
+			v.SetContent(lipgloss.JoinVertical(lipgloss.Left, bannerContent, keymapsContent))
+			return v
 		}
-		return tea.NewView(s)
+
+		v.SetContent(bannerContent)
+		return v
 	case datasetProcessing:
 		var v tea.View
 		var rows []table.Row

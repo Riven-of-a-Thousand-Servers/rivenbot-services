@@ -3,8 +3,6 @@ package tuipreview
 import (
 	"context"
 
-	"pgcr-processing-service/internal/cache"
-	"pgcr-processing-service/internal/pubsub"
 	"pgcr-processing-service/internal/telemetry"
 	ui "pgcr-processing-service/internal/tui"
 
@@ -33,10 +31,10 @@ places`,
 			})
 
 			// Unblock cache-loading phase (for now)
-			prog.Send(pubsub.Event[cache.CacheEvent]{
-				Type: pubsub.CacheFinished,
-			})
-
+			// prog.Send(pubsub.Event[cache.CacheEvent]{
+			// 	Type: pubsub.CacheFinished,
+			// })
+			//
 			return wg.Wait()
 		},
 	}

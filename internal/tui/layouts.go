@@ -1,17 +1,14 @@
 package ui
 
-// TODO: What do I wanna see from just one file?
-// 1. Each individual line...and if it failed or not
-type singleRunLayout struct {
-	filesW, logsW int
-}
+type tuiLayout struct {
+	// Preview calculations
+	previewKeymapsH int
+	previewBannerH  int
 
-type runLayout struct {
 	// Main width for the files pane and logs pane
 	// which are placed next to each other
 	filesW, logsW int
 
-	//
 	logsInnerH int
 	logsInnerW int
 	topH       int
@@ -21,8 +18,9 @@ type runLayout struct {
 	gaugeH     int
 }
 
-func computeMainLayout(width, height int) runLayout {
+func computeMainLayout(width, height int) tuiLayout {
 	const (
+		previewKeymapsH  = 3
 		gaugeH, runtimeH = 7, 7
 		footerH          = 1
 		headerH          = 1
@@ -36,16 +34,19 @@ func computeMainLayout(width, height int) runLayout {
 	runtimeW := width - gaugeW
 	logsInnerH := max(0, topH-2)
 	logsInnerW := max(0, logsW-2)
+	previewBannerH := max(16, height-previewKeymapsH)
 
-	return runLayout{
-		filesW:     filesW,
-		logsW:      logsW,
-		topH:       topH,
-		gaugeW:     gaugeW,
-		gaugeH:     gaugeH,
-		runtimeH:   runtimeH,
-		runtimeW:   runtimeW,
-		logsInnerH: logsInnerH,
-		logsInnerW: logsInnerW,
+	return tuiLayout{
+		previewKeymapsH: previewKeymapsH,
+		previewBannerH:  previewBannerH,
+		filesW:          filesW,
+		logsW:           logsW,
+		topH:            topH,
+		gaugeW:          gaugeW,
+		gaugeH:          gaugeH,
+		runtimeH:        runtimeH,
+		runtimeW:        runtimeW,
+		logsInnerH:      logsInnerH,
+		logsInnerW:      logsInnerW,
 	}
 }

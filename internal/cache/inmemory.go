@@ -20,7 +20,7 @@ const (
 	apiKeyHeader = "x-api-key"
 )
 
-type CacheEvent struct {
+type Event struct {
 	CurrentDefinition manifest.EntityDefinition
 	Size              int
 }
@@ -30,14 +30,14 @@ type InMemoryCache struct {
 	queries *db.Queries
 	apiKey  string
 
-	*pubsub.Broker[CacheEvent]
+	*pubsub.Broker[Event]
 }
 
 // Creates an In-memory cache with an internal broker with buffer size specified
 func NewInMemoryCache() *InMemoryCache {
 	return &InMemoryCache{
 		entries: make(map[string]manifest.Entry),
-		Broker:  pubsub.NewBroker[CacheEvent](),
+		Broker:  pubsub.NewBroker[Event](),
 	}
 }
 
@@ -51,7 +51,7 @@ func (c *InMemoryCache) Get(ctx context.Context, hash string, entity manifest.En
 }
 
 func (c *InMemoryCache) Init(ctx context.Context, apiKey string, definitions ...manifest.EntityDefinition) error {
-	c.Publish(pubsub.CacheStarted, CacheEvent{})
+	c.Publish(pubsub.CacheStarted, Event{})
 
 	mFetch := HttpFetcher[manifest.Response[manifest.CompleteManifest]](http.DefaultClient, apiKey)
 	cFetch := HttpFetcher[manifest.RawComponent[manifest.Entry]](http.DefaultClient, apiKey)
@@ -63,7 +63,7 @@ func (c *InMemoryCache) Init(ctx context.Context, apiKey string, definitions ...
 	// List of manifest paths to fetch according to what the cache needs
 	for _, manifestDefinition := range definitions {
 		path := response.Response.WorldComponentContentPaths.English[manifestDefinition.String()]
-		c.Publish(pubsub.CacheLoading, CacheEvent{
+		c.Publish(pubsub.CacheLoading, Event{
 			CurrentDefinition: manifestDefinition,
 		})
 
@@ -79,7 +79,7 @@ func (c *InMemoryCache) Init(ctx context.Context, apiKey string, definitions ...
 		maps.Copy(c.entries, rawEntries)
 	}
 
-	c.Publish(pubsub.CacheFinished, CacheEvent{
+	c.Publish(pubsub.CacheFinished, Event{
 		Size: len(c.entries),
 	})
 
