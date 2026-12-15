@@ -106,7 +106,7 @@ func NewFakeSnapshotterCtx(ctx context.Context, numGauges int, numTasks int) *fa
 			id:        n,
 			name:      "gauge " + fmt.Sprintf("%c", n),
 			unit:      "unit/s",
-			gaugeFunc: RealisticValues(200.0, 500.0, 1000.0),
+			gaugeFunc: RealisticValues(200.0, 1000.0, 450.0),
 		})
 	}
 
