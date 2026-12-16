@@ -56,7 +56,7 @@ func (f *fakeSnapshotter) SnapshotGauges() []GaugeView {
 }
 
 func (f *fakeSnapshotter) SnapshotLogs(n int) []string {
-	return f.ringBuf.Last(50)
+	return f.ringBuf.Last(n)
 }
 
 // SnapshotSummary implements [Snapshotter].
@@ -227,6 +227,6 @@ func RealisticValues(min, max, base float64) GaugeFunc {
 }
 
 func randomDuration() time.Duration {
-	seconds := 45 + rand.IntN(15)
+	seconds := 1 + rand.IntN(4)
 	return time.Duration(seconds) * time.Second
 }

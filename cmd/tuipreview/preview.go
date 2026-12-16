@@ -30,11 +30,6 @@ places`,
 				return err
 			})
 
-			// Unblock cache-loading phase (for now)
-			// prog.Send(pubsub.Event[cache.CacheEvent]{
-			// 	Type: pubsub.CacheFinished,
-			// })
-			//
 			return wg.Wait()
 		},
 	}

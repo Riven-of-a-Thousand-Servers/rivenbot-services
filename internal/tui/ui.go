@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"fmt"
+	"image/color"
 	"strings"
 	"time"
 
@@ -88,7 +89,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case MainPaneTickMsg:
 		if m.state == datasetProcessing {
 			m.tasks = m.snapshotter.SnapshotTasks()
-			m.logs = m.snapshotter.SnapshotLogs(m.layout.logsInnerH) // -2 is from the border at the top/bottom
+			m.logs = m.snapshotter.SnapshotLogs(m.layout.logsInnerH)
 			m.gauges = m.snapshotter.SnapshotGauges()
 			m.summary = m.snapshotter.SnapshotSummary()
 		}
@@ -153,8 +154,6 @@ func (m Model) View() tea.View {
 		Width(m.width).
 		MaxWidth(m.width).
 		Render(headerSection)
-
-	logsPane := createPane(m.layout.logsW, m.layout.topH)
 	gaugePane := createPane(m.layout.gaugeW, m.layout.gaugeH)
 
 	switch m.state {
@@ -207,13 +206,13 @@ func (m Model) View() tea.View {
 
 		var res string
 
+		logTitle := CPPurpleStyle.Render("log") + " " + CPGrayStyle.Render("all levels - Following")
+
 		top := lipgloss.JoinHorizontal(lipgloss.Top,
 			filesPane.Width(m.layout.filesW).
 				Height(m.layout.topH).
 				Render(m.table.View()),
-			logsPane.Height(m.layout.topH).
-				Width(m.layout.logsW).
-				Render(strings.Join(logLines, "\n")))
+			panel(logTitle, strings.Join(logLines, "\n"), m.layout.logsW, m.layout.topH, CaptuccinGray))
 
 		bottom := lipgloss.JoinHorizontal(lipgloss.Bottom,
 			gaugePane.Width(m.layout.gaugeW).
@@ -329,7 +328,26 @@ func createPane(width, height int) lipgloss.Style {
 		Width(width).
 		Height(height).
 		Border(lipgloss.RoundedBorder(), true).
+		BorderTop(false).
 		BorderForeground(lipgloss.Color("62")).
 		AlignHorizontal(lipgloss.Left).
 		AlignVertical(lipgloss.Center)
+}
+
+func panel(title, body string, width, height int, color color.Color) string {
+	line := lipgloss.NewStyle().Foreground(color)
+
+	fill := max(0, width-lipgloss.Width(title)-5)
+	top := line.Render("╭─ ") + title + line.Render(" "+strings.Repeat("─", fill)+"╮")
+
+	box := lipgloss.NewStyle().
+		Border(lipgloss.RoundedBorder()).
+		PaddingLeft(1).
+		BorderTop(false).
+		BorderForeground(color).
+		Width(width).
+		Height(height).
+		Render(body)
+
+	return top + "\n" + box
 }
