@@ -4,10 +4,12 @@ import (
 	"math"
 	"strconv"
 	"strings"
+
+	"charm.land/lipgloss/v2"
 )
 
 func headerItem(label, value string) string {
-	return labelStyle.Render(label+" ") + valueStyle.Render(value)
+	return lipgloss.JoinVertical(lipgloss.Left, CPGrayStyle.Render(label), NeutralStyle.Render(value))
 }
 
 func formatNumber(in float64) string {

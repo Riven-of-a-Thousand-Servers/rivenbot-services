@@ -14,7 +14,7 @@ var (
 	barFull = lipgloss.NewStyle().Foreground(lipgloss.Color("#F7768E"))
 
 	labelStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("#565F89"))
-	valueStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("#C0CAF5")).Bold(true)
+	valueStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("#C0CAF5"))
 
 	headerSeparator = labelStyle.Render("  |  ")
 

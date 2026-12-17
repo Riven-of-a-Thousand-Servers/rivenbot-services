@@ -11,6 +11,7 @@ import (
 	"pgcr-processing-service/internal/pubsub"
 	"pgcr-processing-service/internal/telemetry"
 
+	"charm.land/bubbles/v2/progress"
 	"charm.land/bubbles/v2/spinner"
 	"charm.land/bubbles/v2/table"
 	tea "charm.land/bubbletea/v2"
@@ -41,6 +42,7 @@ func mainTick() tea.Cmd {
 
 type Model struct {
 	snapshotter telemetry.Snapshotter
+	progress    progress.Model
 
 	tasks   []telemetry.TaskView
 	gauges  []telemetry.GaugeView
@@ -68,6 +70,7 @@ func NewModel(tracker telemetry.Snapshotter, cancelFunc context.CancelFunc, debu
 	return Model{
 		snapshotter: tracker,
 		spinner:     spinner,
+		progress:    progress.New(progress.WithDefaultBlend()),
 		debug:       debug,
 
 		state:      cacheWarming,
@@ -138,22 +141,18 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, tea.Batch(cmds...)
 }
 
-func (m Model) View() tea.View {
-	headerSection := strings.Join([]string{
+func (m Model) Header() string {
+	statBar := lipgloss.JoinHorizontal(lipgloss.Center,
 		headerItem("Files", fmt.Sprintf("%d/%d", m.summary.App.FilesDone, m.summary.App.FilesTotal)),
 		headerItem("Elapsed", m.summary.App.Elapsed.Round(time.Second).String()),
 		headerItem("Read Throughput", formatNumber(m.summary.App.ReadThroughput)+"ln/s"),
 		headerItem("Inserted", formatNumber(float64(m.summary.App.LinesInserted))),
 		headerItem("Skipped", formatNumber(float64(m.summary.App.LinesSkipped))),
-		headerItem("Errored", formatNumber(float64(m.summary.App.LinesErrored))),
-	}, headerSeparator)
+		headerItem("Errored", formatNumber(float64(m.summary.App.LinesErrored))))
+	return lipgloss.JoinVertical(lipgloss.Center, miniBanner, statBar)
+}
 
-	headerSection = lipgloss.NewStyle().
-		Height(1).
-		AlignHorizontal(lipgloss.Center).
-		Width(m.width).
-		MaxWidth(m.width).
-		Render(headerSection)
+func (m Model) View() tea.View {
 	gaugePane := createPane(m.layout.gaugeW, m.layout.gaugeH)
 
 	switch m.state {
@@ -224,7 +223,7 @@ func (m Model) View() tea.View {
 		)
 
 		res = lipgloss.JoinVertical(lipgloss.Left, top, bottom)
-		res = lipgloss.JoinVertical(lipgloss.Center, headerSection, res)
+		res = lipgloss.JoinVertical(lipgloss.Center, _, res)
 
 		v.Content = res
 		v.AltScreen = true

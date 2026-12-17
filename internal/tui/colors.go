@@ -11,6 +11,8 @@ var (
 	Neutral         = lipgloss.Color("#565F89")
 	CaptuccinPurple = lipgloss.Color("#bb9af7")
 	CaptuccinGray   = lipgloss.Color("#414868")
+	CatpuccinWhite  = lipgloss.Color("#FFFFFF")
+	CatpuccinGreen  = lipgloss.Color("#a6d189")
 )
 
 var (
@@ -22,4 +24,5 @@ var (
 	CoolBlueStyle = lipgloss.NewStyle().Foreground(CoolBlue)
 	CPPurpleStyle = lipgloss.NewStyle().Foreground(CaptuccinPurple)
 	CPGrayStyle   = lipgloss.NewStyle().Foreground(CaptuccinGray)
+	CPGreenStyle  = lipgloss.NewStyle().Foreground(CatpuccinGreen)
 )
