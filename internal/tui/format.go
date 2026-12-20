@@ -8,7 +8,32 @@ import (
 	"charm.land/lipgloss/v2"
 )
 
-func headerItem(label, value string) string {
+var (
+	marginSize           = 7
+	headerItemStyle      = lipgloss.NewStyle().Margin(0, marginSize, 0)
+	firstHeaderItemStyle = lipgloss.NewStyle().Margin(0, marginSize, 0, 0)
+	lastHeaderItemStyle  = lipgloss.NewStyle().Margin(0, 0, 0, marginSize)
+)
+
+func createHeaderItems(items ...string) []string {
+	var headerItems []string
+	for i, item := range items {
+		switch i {
+		case 0:
+			headerItems = append(headerItems, firstHeaderItemStyle.Render(item))
+		case len(items) - 1:
+			headerItems = append(headerItems, lastHeaderItemStyle.Render(item))
+		default:
+			headerItems = append(headerItems, headerItemStyle.Render(item))
+		}
+	}
+
+	return headerItems
+}
+
+// Format header item takes label and value and joins them vertically
+// applying the respective colors for each iem
+func formatHeaderItem(label, value string) string {
 	return lipgloss.JoinVertical(lipgloss.Left, CPGrayStyle.Render(label), NeutralStyle.Render(value))
 }
 

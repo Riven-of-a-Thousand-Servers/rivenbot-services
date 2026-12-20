@@ -11,7 +11,6 @@ import (
 )
 
 type fakeSnapshotter struct {
-	ticker    time.Ticker
 	startedAt time.Time
 	gauges    []Gauge
 	tasks     []*Task
@@ -47,6 +46,31 @@ var mockLogs = []string{
 	"[DEBUG] 2026-12-12T16:01:44Z buffer flush triggered: threshold 80% reached",
 }
 
+func NewFakeSnapshotterCtx(ctx context.Context, numGauges, numTasks int) *fakeSnapshotter {
+	ctx, cancel := context.WithCancel(ctx)
+	var gauges []Gauge
+	for n := range numGauges {
+		gauges = append(gauges, Gauge{
+			id:        n,
+			name:      "gauge " + fmt.Sprintf("%c", n),
+			unit:      "unit/s",
+			gaugeFunc: RealisticValues(200.0, 1000.0, 450.0),
+		})
+	}
+
+	f := &fakeSnapshotter{
+		ringBuf:    log.NewRing[string](100),
+		gauges:     gauges,
+		cancelFunc: cancel,
+		tasks:      make([]*Task, 0, numTasks),
+	}
+
+	go f.simulateLogs(ctx)
+	go f.simulateTasks(ctx)
+
+	return f
+}
+
 func (f *fakeSnapshotter) SnapshotGauges() []GaugeView {
 	var views []GaugeView
 	for _, g := range f.gauges {
@@ -69,18 +93,12 @@ func (f *fakeSnapshotter) SnapshotSummary() Summary {
 		f.linesErrored += 1
 	}
 
-	select {
-	case <-f.ticker.C:
-		f.filesDone += 1
-	default:
-	}
-
 	return Summary{
 		App: AppStats{
 			Elapsed:        time.Since(f.startedAt),
 			ReadThroughput: rand.Float64(),
 			FilesDone:      int32(f.filesDone),
-			FilesTotal:     100000,
+			FilesTotal:     int32(cap(f.tasks)),
 			LinesRead:      int32(f.linesRead),
 			LinesInserted:  int32(f.linesInserted),
 			LinesSkipped:   int32(f.linesSkipped),
@@ -96,32 +114,6 @@ func (f *fakeSnapshotter) SnapshotTasks() []TaskView {
 	}
 
 	return taskViews
-}
-
-func NewFakeSnapshotterCtx(ctx context.Context, numGauges int, numTasks int) *fakeSnapshotter {
-	ctx, cancel := context.WithCancel(ctx)
-	var gauges []Gauge
-	for n := range numGauges {
-		gauges = append(gauges, Gauge{
-			id:        n,
-			name:      "gauge " + fmt.Sprintf("%c", n),
-			unit:      "unit/s",
-			gaugeFunc: RealisticValues(200.0, 1000.0, 450.0),
-		})
-	}
-
-	f := &fakeSnapshotter{
-		ringBuf:    log.NewRing[string](100),
-		gauges:     gauges,
-		cancelFunc: cancel,
-		ticker:     *time.NewTicker(10 * time.Second),
-		tasks:      make([]*Task, 0, numTasks),
-	}
-
-	go f.simulateLogs(ctx)
-	go f.simulateTasks(ctx)
-
-	return f
 }
 
 func (f *fakeSnapshotter) simulateLogs(ctx context.Context) {
@@ -147,19 +139,23 @@ func (f *fakeSnapshotter) simulateTasks(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			return
+
 		case <-ticker.C:
+			if len(f.tasks) >= cap(f.tasks) {
+				return
+			}
+
 			if curr == nil {
 				count++
 
-				t := &Task{
+				curr = &Task{
 					Filename:   fmt.Sprintf("File %d.jsonl.zst", count+1),
 					StartedAt:  time.Now(),
 					LinesTotal: 10_000_000,
 					LinesDone:  0,
 				}
-				t.State.Store(int32(2))
-				curr = t
-				f.tasks = append(f.tasks, t)
+				curr.State.Store(int32(2))
+				f.tasks = append(f.tasks, curr)
 			}
 
 			t := curr
@@ -177,6 +173,7 @@ func (f *fakeSnapshotter) simulateTasks(ctx context.Context) {
 			if int(t.LinesRead.Load()) >= t.LinesTotal {
 				t.State.Store(int32(4))
 				t.FinishedAt = time.Now()
+				f.filesDone++
 				curr = nil
 			}
 		}
@@ -184,7 +181,6 @@ func (f *fakeSnapshotter) simulateTasks(ctx context.Context) {
 }
 
 func (f *fakeSnapshotter) Close() error {
-	f.ticker.Stop()
 	if f.cancelFunc != nil {
 		f.cancelFunc()
 	}

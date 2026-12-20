@@ -2,6 +2,8 @@ package ui
 
 import "charm.land/lipgloss/v2"
 
+var dot = "◉"
+
 var (
 	CoolBlue        = lipgloss.Color("#7DCFFF")
 	Purple          = lipgloss.Color("#BB9AF7")
@@ -13,6 +15,7 @@ var (
 	CaptuccinGray   = lipgloss.Color("#414868")
 	CatpuccinWhite  = lipgloss.Color("#FFFFFF")
 	CatpuccinGreen  = lipgloss.Color("#a6d189")
+	CaptuccinYellow = lipgloss.Color("#df8e1d")
 )
 
 var (
@@ -25,4 +28,5 @@ var (
 	CPPurpleStyle = lipgloss.NewStyle().Foreground(CaptuccinPurple)
 	CPGrayStyle   = lipgloss.NewStyle().Foreground(CaptuccinGray)
 	CPGreenStyle  = lipgloss.NewStyle().Foreground(CatpuccinGreen)
+	CPYellowStyle = lipgloss.NewStyle().Foreground(CaptuccinYellow)
 )

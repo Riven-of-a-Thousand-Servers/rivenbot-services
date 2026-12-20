@@ -24,12 +24,31 @@ const (
 	tuiRender = 270 * time.Millisecond
 )
 
-type uiState int
+type state int
+
+func (s state) String() string {
+	switch s {
+	case datasetRunning:
+		return "running"
+	case datasetPaused:
+		return "paused"
+	case datasetFinished:
+		return "finished"
+	case cacheWarming:
+		return "cache warming"
+	case databaseLoading:
+		return "database setup"
+	default:
+		return "unknown"
+	}
+}
 
 const (
-	databaseLoading uiState = iota + 1
+	databaseLoading state = iota + 1
 	cacheWarming
-	datasetProcessing
+	datasetRunning
+	datasetPaused
+	datasetFinished
 )
 
 type MainPaneTickMsg time.Time
@@ -41,16 +60,16 @@ func mainTick() tea.Cmd {
 }
 
 type Model struct {
-	snapshotter telemetry.Snapshotter
-	progress    progress.Model
+	snapshotter    telemetry.Snapshotter
+	headerProgress progress.Model
 
 	tasks   []telemetry.TaskView
 	gauges  []telemetry.GaugeView
 	summary telemetry.Summary
 
 	logs   []string
-	state  uiState
-	layout tuiLayout
+	state  state
+	layout layout
 
 	// Total terminal width and height
 	width, height int
@@ -68,10 +87,10 @@ func NewModel(tracker telemetry.Snapshotter, cancelFunc context.CancelFunc, debu
 		spinner.WithSpinner(spinner.Dot))
 
 	return Model{
-		snapshotter: tracker,
-		spinner:     spinner,
-		progress:    progress.New(progress.WithDefaultBlend()),
-		debug:       debug,
+		snapshotter:    tracker,
+		spinner:        spinner,
+		headerProgress: progress.New(progress.WithDefaultBlend()),
+		debug:          debug,
 
 		state:      cacheWarming,
 		table:      newTable(),
@@ -90,14 +109,28 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.width, m.height = msg.Width, msg.Height
 		m.layout = computeMainLayout(msg.Width, msg.Height)
 	case MainPaneTickMsg:
-		if m.state == datasetProcessing {
+		if m.state == datasetRunning {
 			m.tasks = m.snapshotter.SnapshotTasks()
 			m.logs = m.snapshotter.SnapshotLogs(m.layout.logsInnerH)
 			m.gauges = m.snapshotter.SnapshotGauges()
 			m.summary = m.snapshotter.SnapshotSummary()
 		}
 
-		cmds = append(cmds, mainTick())
+		// TODO: There's a big problem here, there's no reliable way of
+		// knowing whether the m.summary field is at its zero value
+		// verus just without any data
+		//
+		// if m.summary.App.FilesDone >= m.summary.App.FilesTotal {
+		// 	m.state = datasetFinished
+		// }
+
+		var progressPercent float64
+		if m.summary.App.FilesTotal > 0 {
+			progressPercent = float64(m.summary.App.FilesDone) / float64(m.summary.App.FilesTotal)
+		}
+
+		cmd := m.headerProgress.SetPercent(progressPercent)
+		cmds = append(cmds, mainTick(), cmd)
 	case tea.KeyPressMsg:
 		switch msg.String() {
 		case "n":
@@ -116,6 +149,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.cancelFunc()
 			cmds = append(cmds, tea.Quit)
 		}
+	case progress.FrameMsg:
+		var cmd tea.Cmd
+		m.headerProgress, cmd = m.headerProgress.Update(msg)
+		cmds = append(cmds, cmd)
 	case spinner.TickMsg:
 		var cmd tea.Cmd
 		m.spinner, cmd = m.spinner.Update(msg)
@@ -134,7 +171,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case pubsub.CacheFinished:
 			// Cache warming finished, now moving to datasetProcessing
 			m.cacheStage = fmt.Sprintf("Finished warming up the cache with %d entries", msg.Payload.Size)
-			m.state = datasetProcessing
+			m.state = datasetRunning
 		}
 	}
 
@@ -142,14 +179,32 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m Model) Header() string {
-	statBar := lipgloss.JoinHorizontal(lipgloss.Center,
-		headerItem("Files", fmt.Sprintf("%d/%d", m.summary.App.FilesDone, m.summary.App.FilesTotal)),
-		headerItem("Elapsed", m.summary.App.Elapsed.Round(time.Second).String()),
-		headerItem("Read Throughput", formatNumber(m.summary.App.ReadThroughput)+"ln/s"),
-		headerItem("Inserted", formatNumber(float64(m.summary.App.LinesInserted))),
-		headerItem("Skipped", formatNumber(float64(m.summary.App.LinesSkipped))),
-		headerItem("Errored", formatNumber(float64(m.summary.App.LinesErrored))))
-	return lipgloss.JoinVertical(lipgloss.Center, miniBanner, statBar)
+	headerItems := createHeaderItems(
+		formatHeaderItem("Files", fmt.Sprintf("%d/%d", m.summary.App.FilesDone, m.summary.App.FilesTotal)),
+		formatHeaderItem("Elapsed", m.summary.App.Elapsed.Round(time.Second).String()),
+		formatHeaderItem("Read Throughput", formatNumber(m.summary.App.ReadThroughput)+"ln/s"),
+		formatHeaderItem("Inserted", formatNumber(float64(m.summary.App.LinesInserted))),
+		formatHeaderItem("Skipped", formatNumber(float64(m.summary.App.LinesSkipped))),
+		formatHeaderItem("Errored", formatNumber(float64(m.summary.App.LinesErrored))))
+	stats := lipgloss.JoinHorizontal(lipgloss.Center, headerItems...)
+
+	uiState := fmt.Sprintf("%s %s", dot, m.state.String())
+	switch m.state {
+	case datasetRunning:
+		uiState = CPGreenStyle.Render(uiState)
+	case datasetPaused:
+		uiState = CPYellowStyle.Render(uiState)
+	default:
+		uiState = CPGrayStyle.Render(uiState)
+	}
+
+	// Make progress the same width as header items
+	progress := lipgloss.JoinHorizontal(lipgloss.Center, lipgloss.NewStyle().MarginRight(2).Render(uiState), m.headerProgress.View())
+
+	statsProgress := lipgloss.JoinVertical(lipgloss.Left, progress, stats)
+	banner := lipgloss.NewStyle().MarginRight(5).Foreground(CaptuccinPurple).Render(miniBanner)
+	header := lipgloss.JoinHorizontal(lipgloss.Center, banner, statsProgress)
+	return lipgloss.NewStyle().Margin(0, 1).Render(header)
 }
 
 func (m Model) View() tea.View {
@@ -178,7 +233,7 @@ func (m Model) View() tea.View {
 
 		v.SetContent(bannerContent)
 		return v
-	case datasetProcessing:
+	case datasetRunning:
 		var v tea.View
 		var rows []table.Row
 		for _, task := range m.tasks {
@@ -223,7 +278,7 @@ func (m Model) View() tea.View {
 		)
 
 		res = lipgloss.JoinVertical(lipgloss.Left, top, bottom)
-		res = lipgloss.JoinVertical(lipgloss.Center, _, res)
+		res = lipgloss.JoinVertical(lipgloss.Left, m.Header(), res)
 
 		v.Content = res
 		v.AltScreen = true
@@ -231,7 +286,9 @@ func (m Model) View() tea.View {
 		return v
 	default:
 	}
-	return tea.NewView("Unknown state for the dataset process. Exiting.")
+	v := tea.NewView("Unknown state for the dataset process. Exiting.")
+	tea.Quit()
+	return v
 }
 
 func createRow(task telemetry.TaskView) table.Row {

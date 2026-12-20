@@ -1,6 +1,6 @@
 package ui
 
-type tuiLayout struct {
+type layout struct {
 	// Preview calculations
 	previewKeymapsH int
 	previewBannerH  int
@@ -18,7 +18,7 @@ type tuiLayout struct {
 	gaugeH     int
 }
 
-func computeMainLayout(width, height int) tuiLayout {
+func computeMainLayout(width, height int) layout {
 	const (
 		previewKeymapsH  = 3
 		gaugeH, runtimeH = 7, 7
@@ -36,7 +36,7 @@ func computeMainLayout(width, height int) tuiLayout {
 	logsInnerW := max(0, logsW-2)
 	previewBannerH := max(16, height-previewKeymapsH)
 
-	return tuiLayout{
+	return layout{
 		previewKeymapsH: previewKeymapsH,
 		previewBannerH:  previewBannerH,
 		filesW:          filesW,
