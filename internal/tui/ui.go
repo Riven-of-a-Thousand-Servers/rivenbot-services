@@ -60,8 +60,7 @@ func mainTick() tea.Cmd {
 }
 
 type Model struct {
-	snapshotter    telemetry.Snapshotter
-	headerProgress progress.Model
+	snapshotter telemetry.Snapshotter
 
 	tasks   []telemetry.TaskView
 	gauges  []telemetry.GaugeView
@@ -71,13 +70,14 @@ type Model struct {
 	state  state
 	layout layout
 
+	initSpinner    spinner.Model
+	recentsTable   table.Model
+	headerProgress progress.Model
+
 	// Total terminal width and height
 	width, height int
 	cacheStage    string
-
-	spinner spinner.Model
-	table   table.Model
-	debug   bool
+	debug         bool
 
 	cancelFunc context.CancelFunc
 }
@@ -88,18 +88,18 @@ func NewModel(tracker telemetry.Snapshotter, cancelFunc context.CancelFunc, debu
 
 	return Model{
 		snapshotter:    tracker,
-		spinner:        spinner,
+		initSpinner:    spinner,
 		headerProgress: progress.New(progress.WithDefaultBlend()),
 		debug:          debug,
 
-		state:      cacheWarming,
-		table:      newTable(),
-		cancelFunc: cancelFunc,
+		state:        cacheWarming,
+		recentsTable: newTable(),
+		cancelFunc:   cancelFunc,
 	}
 }
 
 func (m Model) Init() tea.Cmd {
-	return tea.Batch(mainTick(), m.spinner.Tick)
+	return tea.Batch(mainTick(), m.initSpinner.Tick)
 }
 
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -155,7 +155,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		cmds = append(cmds, cmd)
 	case spinner.TickMsg:
 		var cmd tea.Cmd
-		m.spinner, cmd = m.spinner.Update(msg)
+		m.initSpinner, cmd = m.initSpinner.Update(msg)
 		if m.state == cacheWarming {
 			cmds = append(cmds, cmd)
 		}
@@ -165,7 +165,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case pubsub.CacheStarted:
 			m.state = cacheWarming
 			m.cacheStage = "Initializing cache..."
-			cmds = append(cmds, m.spinner.Tick) // Initialize spinner
+			cmds = append(cmds, m.initSpinner.Tick) // Initialize spinner
 		case pubsub.CacheLoading:
 			m.cacheStage = fmt.Sprintf("Fetching %s", msg.Payload.CurrentDefinition.String())
 		case pubsub.CacheFinished:
@@ -178,6 +178,90 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, tea.Batch(cmds...)
 }
 
+func (m Model) View() tea.View {
+	// gaugePane := createPane(m.layout.gaugeW, m.layout.gaugeH)
+
+	switch m.state {
+	case cacheWarming:
+		var v tea.View
+		v.AltScreen = true
+
+		banner := createPane(m.width, m.layout.previewBannerH)
+		keymaps := createPane(m.width, m.layout.previewKeymapsH)
+
+		bannerContent := banner.
+			AlignHorizontal(lipgloss.Center).
+			AlignVertical(lipgloss.Center).
+			Render(fmt.Sprintf("%s\n\n%s %s", BackfillBanner, m.initSpinner.View(), m.cacheStage))
+
+		if m.debug {
+			// If debugging, add debugging key maps
+			keymapsContent := keymaps.AlignHorizontal(lipgloss.Left).
+				Render("n: Next Event • p: Previous Event • q: Quit")
+			v.SetContent(lipgloss.JoinVertical(lipgloss.Left, bannerContent, keymapsContent))
+			return v
+		}
+
+		v.SetContent(bannerContent)
+		return v
+	case datasetRunning:
+		var v tea.View
+		var rows []table.Row
+		for _, task := range m.tasks {
+			row := createRow(task)
+			rows = append(rows, row)
+		}
+
+		m.recentsTable.SetRows(rows)
+
+		logLines := make([]string, len(m.logs))
+		for i, l := range m.logs {
+			logLines[i] = ansi.Truncate(l, m.layout.logsInnerW, "...")
+		}
+
+		// var gaugeRows []string
+		// for _, gauge := range m.gauges {
+		// 	gaugeRows = append(gaugeRows, gaugeRow(gauge, 20, 10))
+		// }
+		//
+		// var histogramRows []string
+		// maxCount := telemetry.MaxCount(m.summary.Runtime.SchedLatencies)
+		// for _, bucket := range m.summary.Runtime.SchedLatencies {
+		// 	histogramRows = append(histogramRows, histogramRow(bucket, 6, 10, int(maxCount)))
+		// }
+
+		var res string
+
+		logTitle := CPPurpleStyle.Render("log") + " " + CPGrayStyle.Render("all levels - Following")
+		logPanel := paneWithTitle(logTitle, strings.Join(logLines, "\n"), m.layout.recentFilesW, m.layout.mainH, CaptuccinGray)
+
+		currTask := m.tasks[len(m.tasks)-1] // hacky way to get current task
+		currentFilePanel := paneWithTitle(currentFileTitle)
+		mainContent := lipgloss.JoinHorizontal(lipgloss.Top,
+			currentFilePanel,
+			logPanel,
+		)
+
+		// bottom := lipgloss.JoinHorizontal(lipgloss.Bottom,
+		// 	gaugePane.Width(m.layout.gaugeW).
+		// 		Height(m.layout.gaugeH).
+		// 		Render(strings.Join(gaugeRows, "\n")))
+
+		res = lipgloss.JoinVertical(lipgloss.Left, mainContent /*, bottom */)
+		res = lipgloss.JoinVertical(lipgloss.Left, m.Header(), res)
+
+		v.Content = res
+		v.AltScreen = true
+
+		return v
+	default:
+	}
+	v := tea.NewView("Unknown state for the dataset process. Exiting.")
+	tea.Quit()
+	return v
+}
+
+// Returns the stringified body of the header
 func (m Model) Header() string {
 	headerItems := createHeaderItems(
 		formatHeaderItem("Files", fmt.Sprintf("%d/%d", m.summary.App.FilesDone, m.summary.App.FilesTotal)),
@@ -207,88 +291,11 @@ func (m Model) Header() string {
 	return lipgloss.NewStyle().Margin(0, 1).Render(header)
 }
 
-func (m Model) View() tea.View {
-	gaugePane := createPane(m.layout.gaugeW, m.layout.gaugeH)
-
-	switch m.state {
-	case cacheWarming:
-		var v tea.View
-		v.AltScreen = true
-
-		banner := createPane(m.width, m.layout.previewBannerH)
-		keymaps := createPane(m.width, m.layout.previewKeymapsH)
-
-		bannerContent := banner.
-			AlignHorizontal(lipgloss.Center).
-			AlignVertical(lipgloss.Center).
-			Render(fmt.Sprintf("%s\n\n%s %s", BackfillBanner, m.spinner.View(), m.cacheStage))
-
-		if m.debug {
-			// If debugging, add debugging key maps
-			keymapsContent := keymaps.AlignHorizontal(lipgloss.Left).
-				Render("n: Next Event • p: Previous Event • q: Quit")
-			v.SetContent(lipgloss.JoinVertical(lipgloss.Left, bannerContent, keymapsContent))
-			return v
-		}
-
-		v.SetContent(bannerContent)
-		return v
-	case datasetRunning:
-		var v tea.View
-		var rows []table.Row
-		for _, task := range m.tasks {
-			row := createRow(task)
-			rows = append(rows, row)
-		}
-		m.table.SetRows(rows)
-
-		logLines := make([]string, len(m.logs))
-		for i, l := range m.logs {
-			logLines[i] = ansi.Truncate(l, m.layout.logsInnerW, "...")
-		}
-
-		var gaugeRows []string
-		for _, gauge := range m.gauges {
-			gaugeRows = append(gaugeRows, gaugeRow(gauge, 20, 10))
-		}
-
-		var histogramRows []string
-		maxCount := telemetry.MaxCount(m.summary.Runtime.SchedLatencies)
-		for _, bucket := range m.summary.Runtime.SchedLatencies {
-			histogramRows = append(histogramRows, histogramRow(bucket, 6, 10, int(maxCount)))
-		}
-
-		var res string
-
-		logTitle := CPPurpleStyle.Render("log") + " " + CPGrayStyle.Render("all levels - Following")
-
-		top := lipgloss.JoinHorizontal(lipgloss.Top,
-			filesPane.Width(m.layout.filesW).
-				Height(m.layout.topH).
-				Render(m.table.View()),
-			panel(logTitle, strings.Join(logLines, "\n"), m.layout.logsW, m.layout.topH, CaptuccinGray))
-
-		bottom := lipgloss.JoinHorizontal(lipgloss.Bottom,
-			gaugePane.Width(m.layout.gaugeW).
-				Height(m.layout.gaugeH).
-				Render(strings.Join(gaugeRows, "\n")),
-			runtimePane.Width(m.layout.runtimeW).
-				Height(m.layout.runtimeH).
-				Render(strings.Join(histogramRows, "\n")),
-		)
-
-		res = lipgloss.JoinVertical(lipgloss.Left, top, bottom)
-		res = lipgloss.JoinVertical(lipgloss.Left, m.Header(), res)
-
-		v.Content = res
-		v.AltScreen = true
-
-		return v
-	default:
-	}
-	v := tea.NewView("Unknown state for the dataset process. Exiting.")
-	tea.Quit()
-	return v
+func (m Model) currentTask() string {
+	// hacky but it works (for now)
+	currTask := m.tasks[len(m.tasks)-1]
+	eta := m.summary.App.ReadThroughput
+	etaLine := currTask.Filename + strings.Repeat(m.layout.currentFileInnerW)
 }
 
 func createRow(task telemetry.TaskView) table.Row {
@@ -390,7 +397,7 @@ func createPane(width, height int) lipgloss.Style {
 		AlignVertical(lipgloss.Center)
 }
 
-func panel(title, body string, width, height int, color color.Color) string {
+func paneWithTitle(title, body string, width, height int, color color.Color) string {
 	line := lipgloss.NewStyle().Foreground(color)
 
 	fill := max(0, width-lipgloss.Width(title)-5)

@@ -7,29 +7,9 @@ import (
 )
 
 var (
-	tableStyle = lipgloss.NewStyle().BorderStyle(lipgloss.NormalBorder()).BorderForeground(lipgloss.Color("240"))
-
 	barOK   = lipgloss.NewStyle().Foreground(lipgloss.Color("#9ECE6A"))
 	barWarn = lipgloss.NewStyle().Foreground(lipgloss.Color("#E0AF68"))
 	barFull = lipgloss.NewStyle().Foreground(lipgloss.Color("#F7768E"))
-
-	labelStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("#565F89"))
-	valueStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("#C0CAF5"))
-
-	headerSeparator = labelStyle.Render("  |  ")
-
-	filesPane = lipgloss.NewStyle().
-			Border(lipgloss.RoundedBorder(), true).
-			BorderForeground(lipgloss.Color("62"))
-
-	logsPane = lipgloss.NewStyle().
-			Border(lipgloss.RoundedBorder(), true).
-			BorderForeground(lipgloss.Color("62")).
-			AlignHorizontal(lipgloss.Left).
-			AlignVertical(lipgloss.Top)
-
-	gaugePane   = logsPane
-	runtimePane = logsPane
 )
 
 func gradientTitle(text string) string {

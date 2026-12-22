@@ -13,6 +13,7 @@ import (
 type fakeSnapshotter struct {
 	startedAt time.Time
 	gauges    []Gauge
+	current   *Task
 	tasks     []*Task
 	ringBuf   *log.Ring[string]
 

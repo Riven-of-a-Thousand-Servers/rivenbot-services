@@ -34,7 +34,7 @@ func createHeaderItems(items ...string) []string {
 // Format header item takes label and value and joins them vertically
 // applying the respective colors for each iem
 func formatHeaderItem(label, value string) string {
-	return lipgloss.JoinVertical(lipgloss.Left, CPGrayStyle.Render(label), NeutralStyle.Render(value))
+	return lipgloss.JoinVertical(lipgloss.Left, CPGrayStyle.Render(label), CPBaseStyle.Render(value))
 }
 
 func formatNumber(in float64) string {
