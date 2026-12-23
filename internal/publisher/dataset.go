@@ -84,7 +84,6 @@ func (c *ScanningPublisher) Start(ctx context.Context, entries ...walker.FileEnt
 		}
 
 		task := c.tracker.AddTask(entry.Filename, linesPerFile)
-		task.SetStarted()
 		if err := c.prepareFile(ctx, entry, task); err != nil {
 			if errors.Is(err, context.Canceled) {
 				slog.Info("Consumer stopped: context cancelled")
@@ -96,6 +95,8 @@ func (c *ScanningPublisher) Start(ctx context.Context, entries ...walker.FileEnt
 			task.SetErrored()
 			return err
 		}
+
+		c.tracker.FileFinished(task) // This allow for calculating the exponentially moving average of the job
 		task.SetFinished()
 		fileCount++
 	}
