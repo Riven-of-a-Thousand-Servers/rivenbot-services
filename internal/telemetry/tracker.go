@@ -86,7 +86,14 @@ type AppStats struct {
 	LinesInserted  int64
 	LinesSkipped   int64
 	LinesErrored   int64
-	ETA            time.Time
+
+	Remaining     Estimate
+	FileRemaining Estimate
+}
+
+type Estimate struct {
+	D     time.Duration
+	Known bool
 }
 
 type RuntimeStats struct {
@@ -225,14 +232,25 @@ func (t *Tracker) SnapshotSummary() Summary {
 	secs := max(1, elapsed.Seconds())
 	readThroughput := float64(linesRead) / secs
 
-	// TODO: Add here the time remaining for the current task ask well as the time remaining for the process
+	filesLeft := int64(t.totalFiles) - filesDone
+	curRemaining, curRemainingValid := eta.FileRemaining(time.Since(curr.StartedAt))
+	remaining, remainingValid := eta.Remaining(int(filesLeft), time.Since(curr.StartedAt))
 
-	return Summary{
+	summary := Summary{
 		Runtime: RuntimeStats{
 			SchedLatencies: t.gcHistogram.getSample(),
 			HeapUsedBytes:  t.heapTimeseries.Last(20), // TODO: Need to dynamically adjust this
 		},
 		App: AppStats{
+			FileRemaining: Estimate{
+				D:     curRemaining,
+				Known: curRemainingValid,
+			},
+			Remaining: Estimate{
+				D:     remaining,
+				Known: remainingValid,
+			},
+			Current:        curr.View(),
 			Elapsed:        elapsed,
 			ReadThroughput: readThroughput,
 			FilesDone:      filesDone,
@@ -243,6 +261,8 @@ func (t *Tracker) SnapshotSummary() Summary {
 			LinesErrored:   linesErrored,
 		},
 	}
+
+	return summary
 }
 
 func (t *Tracker) SnapshotTasks() []TaskView {

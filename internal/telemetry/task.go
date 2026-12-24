@@ -32,7 +32,6 @@ func (t TaskState) String() string {
 type Task struct {
 	Filename   string
 	LinesTotal int
-	LinesDone  int
 	State      atomic.Int32
 	BytesRead  atomic.Int64
 	LinesRead  atomic.Int32
@@ -62,7 +61,6 @@ func (t *Task) View() TaskView {
 	return TaskView{
 		Filename:   t.Filename,
 		LinesTotal: t.LinesTotal,
-		LinesDone:  t.LinesDone,
 		State:      TaskState(t.State.Load()),
 		BytesRead:  t.BytesRead.Load(),
 		LinesRead:  t.LinesRead.Load(),

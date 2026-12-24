@@ -70,9 +70,10 @@ type Model struct {
 	state  state
 	layout layout
 
-	initSpinner    spinner.Model
-	recentsTable   table.Model
-	headerProgress progress.Model
+	initSpinner         spinner.Model
+	recentsTable        table.Model
+	overallProgress     progress.Model
+	currentFileProgress progress.Model
 
 	// Total terminal width and height
 	width, height int
@@ -87,10 +88,10 @@ func NewModel(tracker telemetry.Snapshotter, cancelFunc context.CancelFunc, debu
 		spinner.WithSpinner(spinner.Dot))
 
 	return Model{
-		snapshotter:    tracker,
-		initSpinner:    spinner,
-		headerProgress: progress.New(progress.WithDefaultBlend()),
-		debug:          debug,
+		snapshotter:     tracker,
+		initSpinner:     spinner,
+		overallProgress: progress.New(progress.WithDefaultBlend()),
+		debug:           debug,
 
 		state:        cacheWarming,
 		recentsTable: newTable(),
@@ -124,13 +125,22 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// 	m.state = datasetFinished
 		// }
 
-		var progressPercent float64
-		if m.summary.App.FilesTotal > 0 {
-			progressPercent = float64(m.summary.App.FilesDone) / float64(m.summary.App.FilesTotal)
+		app := m.summary.App
+		var overallProgPercent float64
+		if app.FilesTotal > 0 {
+			overallProgPercent = float64(app.FilesDone) / float64(app.FilesTotal)
 		}
 
-		cmd := m.headerProgress.SetPercent(progressPercent)
-		cmds = append(cmds, mainTick(), cmd)
+		var currProgPercent float64
+		if app.Current.LinesTotal != 0 {
+			current := app.Current
+			total := float64(current.Inserted) + float64(current.Skipped) + float64(current.Errored)
+			currProgPercent = total / float64(current.LinesTotal)
+		}
+
+		currProgCmd := m.currentFileProgress.SetPercent(currProgPercent)
+		progCmd := m.overallProgress.SetPercent(overallProgPercent)
+		cmds = append(cmds, mainTick(), progCmd, currProgCmd)
 	case tea.KeyPressMsg:
 		switch msg.String() {
 		case "n":
@@ -151,7 +161,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	case progress.FrameMsg:
 		var cmd tea.Cmd
-		m.headerProgress, cmd = m.headerProgress.Update(msg)
+		m.overallProgress, cmd = m.overallProgress.Update(msg)
 		cmds = append(cmds, cmd)
 	case spinner.TickMsg:
 		var cmd tea.Cmd
@@ -214,11 +224,6 @@ func (m Model) View() tea.View {
 
 		m.recentsTable.SetRows(rows)
 
-		logLines := make([]string, len(m.logs))
-		for i, l := range m.logs {
-			logLines[i] = ansi.Truncate(l, m.layout.logsInnerW, "...")
-		}
-
 		// var gaugeRows []string
 		// for _, gauge := range m.gauges {
 		// 	gaugeRows = append(gaugeRows, gaugeRow(gauge, 20, 10))
@@ -233,12 +238,12 @@ func (m Model) View() tea.View {
 		var res string
 
 		logTitle := CPPurpleStyle.Render("log") + " " + CPGrayStyle.Render("all levels - Following")
-		logPanel := paneWithTitle(logTitle, strings.Join(logLines, "\n"), m.layout.recentFilesW, m.layout.mainH, CaptuccinGray)
+		logPanel := paneWithTitle(logTitle, m.makeLogLines(), m.layout.recentFilesW, m.layout.mainH, CaptuccinGray)
 
-		currTask := m.tasks[len(m.tasks)-1] // hacky way to get current task
-		currentFilePanel := paneWithTitle(currentFileTitle)
+		currentFileTitle := "Current File"
+		currentFilePanel := paneWithTitle(currentFileTitle, m.generateCurrentFile(), m.layout.recentFilesW)
 		mainContent := lipgloss.JoinHorizontal(lipgloss.Top,
-			currentFilePanel,
+			// currentFilePanel,
 			logPanel,
 		)
 
@@ -248,7 +253,7 @@ func (m Model) View() tea.View {
 		// 		Render(strings.Join(gaugeRows, "\n")))
 
 		res = lipgloss.JoinVertical(lipgloss.Left, mainContent /*, bottom */)
-		res = lipgloss.JoinVertical(lipgloss.Left, m.Header(), res)
+		res = lipgloss.JoinVertical(lipgloss.Left, m.makeHeader(), res)
 
 		v.Content = res
 		v.AltScreen = true
@@ -261,8 +266,53 @@ func (m Model) View() tea.View {
 	return v
 }
 
-// Returns the stringified body of the header
-func (m Model) Header() string {
+func (m Model) generateCurrentFile() string {
+	width := m.layout.recentFilesW - 2
+
+	boldStyle := CPBaseStyle.Bold(true)
+	filename := boldStyle.Render(m.summary.App.Current.Filename)
+	currRemaining := NeutralStyle.Render(etaText(m.summary.App.FileRemaining))
+
+	header := filename + strings.Repeat(" ", width-len(currRemaining))
+}
+
+func etaText(estimate telemetry.Estimate) string {
+	if !estimate.Known {
+		return "-"
+	}
+
+	return "~" + formatDuration(estimate.D) + " left"
+}
+
+// makeLogLines generates the log lines from the [telemetry.Tracker]'s ring buffer
+// and joins them by new line characters
+func (m Model) makeLogLines() string {
+	logLines := make([]string, len(m.logs))
+	for i, l := range m.logs {
+		logLines[i] = ansi.Truncate(l, m.layout.logsInnerW, "...")
+	}
+	return strings.Join(logLines, "\n")
+}
+
+func formatDuration(d time.Duration) string {
+	secs := int(d.Round(time.Second).Seconds())
+	switch {
+	case secs <= 0:
+		return "0s"
+	case secs < 60:
+		return fmt.Sprintf("%ds", secs)
+	case secs < 3600:
+		return fmt.Sprintf("%dm%02ds", secs/60, secs%60)
+	case secs < 86400:
+		return fmt.Sprintf("%dh%02dm", secs/3600, secs%3600/60)
+	default:
+		return fmt.Sprintf("%dd%02dh", secs/86400, secs%86400/3600)
+	}
+}
+
+// makeHeader generates the header based on the app stats returned from the most
+// recent snapshot generated by the [telemetry.Tracker]
+func (m Model) makeHeader() string {
 	headerItems := createHeaderItems(
 		formatHeaderItem("Files", fmt.Sprintf("%d/%d", m.summary.App.FilesDone, m.summary.App.FilesTotal)),
 		formatHeaderItem("Elapsed", m.summary.App.Elapsed.Round(time.Second).String()),
@@ -283,19 +333,12 @@ func (m Model) Header() string {
 	}
 
 	// Make progress the same width as header items
-	progress := lipgloss.JoinHorizontal(lipgloss.Center, lipgloss.NewStyle().MarginRight(2).Render(uiState), m.headerProgress.View())
+	progress := lipgloss.JoinHorizontal(lipgloss.Center, lipgloss.NewStyle().MarginRight(2).Render(uiState), m.overallProgress.View())
 
 	statsProgress := lipgloss.JoinVertical(lipgloss.Left, progress, stats)
 	banner := lipgloss.NewStyle().MarginRight(5).Foreground(CaptuccinPurple).Render(miniBanner)
 	header := lipgloss.JoinHorizontal(lipgloss.Center, banner, statsProgress)
 	return lipgloss.NewStyle().Margin(0, 1).Render(header)
-}
-
-func (m Model) currentTask() string {
-	// hacky but it works (for now)
-	currTask := m.tasks[len(m.tasks)-1]
-	eta := m.summary.App.ReadThroughput
-	etaLine := currTask.Filename + strings.Repeat(m.layout.currentFileInnerW)
 }
 
 func createRow(task telemetry.TaskView) table.Row {

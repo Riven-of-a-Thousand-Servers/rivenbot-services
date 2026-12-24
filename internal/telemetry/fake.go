@@ -98,12 +98,12 @@ func (f *fakeSnapshotter) SnapshotSummary() Summary {
 		App: AppStats{
 			Elapsed:        time.Since(f.startedAt),
 			ReadThroughput: rand.Float64(),
-			FilesDone:      int32(f.filesDone),
+			FilesDone:      int64(f.filesDone),
 			FilesTotal:     int32(cap(f.tasks)),
-			LinesRead:      int32(f.linesRead),
-			LinesInserted:  int32(f.linesInserted),
-			LinesSkipped:   int32(f.linesSkipped),
-			LinesErrored:   int32(f.linesErrored),
+			LinesRead:      int64(f.linesRead),
+			LinesInserted:  int64(f.linesInserted),
+			LinesSkipped:   int64(f.linesSkipped),
+			LinesErrored:   int64(f.linesErrored),
 		},
 	}
 }
@@ -153,7 +153,6 @@ func (f *fakeSnapshotter) simulateTasks(ctx context.Context) {
 					Filename:   fmt.Sprintf("File %d.jsonl.zst", count+1),
 					StartedAt:  time.Now(),
 					LinesTotal: 10_000_000,
-					LinesDone:  0,
 				}
 				curr.State.Store(int32(2))
 				f.tasks = append(f.tasks, curr)

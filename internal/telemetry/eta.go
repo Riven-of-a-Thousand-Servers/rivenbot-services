@@ -32,7 +32,7 @@ func (e *ETA) FileFinished(took time.Duration) {
 // FileRemaining estimates how long the running file has left
 // The result is never below one second, so a file that runs longer than
 // average shows 1s instead of a zero or a negative value. The bool is false
-// until a file has finished
+// until a file has finished and seeded the perFile field in ETA
 func (e *ETA) FileRemaining(inFile time.Duration) (time.Duration, bool) {
 	if e.perFile == 0 {
 		return 0, false
