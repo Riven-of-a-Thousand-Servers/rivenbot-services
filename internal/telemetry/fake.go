@@ -15,6 +15,7 @@ type fakeSnapshotter struct {
 	gauges    []Gauge
 	current   *Task
 	tasks     []*Task
+	eta       *ETA
 	ringBuf   *log.Ring[string]
 
 	cancelFunc     context.CancelFunc
@@ -49,6 +50,7 @@ var mockLogs = []string{
 
 func NewFakeSnapshotterCtx(ctx context.Context, numGauges, numTasks int) *fakeSnapshotter {
 	ctx, cancel := context.WithCancel(ctx)
+	startedAt := time.Now()
 	var gauges []Gauge
 	for n := range numGauges {
 		gauges = append(gauges, Gauge{
@@ -63,7 +65,10 @@ func NewFakeSnapshotterCtx(ctx context.Context, numGauges, numTasks int) *fakeSn
 		ringBuf:    log.NewRing[string](100),
 		gauges:     gauges,
 		cancelFunc: cancel,
+		startedAt:  startedAt,
+		filesTotal: numTasks,
 		tasks:      make([]*Task, 0, numTasks),
+		eta:        &ETA{},
 	}
 
 	go f.simulateLogs(ctx)
@@ -94,8 +99,21 @@ func (f *fakeSnapshotter) SnapshotSummary() Summary {
 		f.linesErrored += 1
 	}
 
+	remaining, remainingValid := f.eta.Remaining(f.filesTotal-f.filesDone, time.Since(f.current.StartedAt))
+	currRemaining, currRemainingValid := f.eta.FileRemaining(time.Since(f.current.StartedAt))
+
 	return Summary{
 		App: AppStats{
+			FileRemaining: Estimate{
+				D:     currRemaining,
+				Known: currRemainingValid,
+			},
+			Remaining: Estimate{
+				D:     remaining,
+				Known: remainingValid,
+			},
+
+			Current:        f.current.View(),
 			Elapsed:        time.Since(f.startedAt),
 			ReadThroughput: rand.Float64(),
 			FilesDone:      int64(f.filesDone),
@@ -132,7 +150,6 @@ func (f *fakeSnapshotter) simulateLogs(ctx context.Context) {
 }
 
 func (f *fakeSnapshotter) simulateTasks(ctx context.Context) {
-	var curr *Task
 	var count int
 	ticker := time.NewTicker(100 * time.Millisecond)
 	defer ticker.Stop()
@@ -146,21 +163,21 @@ func (f *fakeSnapshotter) simulateTasks(ctx context.Context) {
 				return
 			}
 
-			if curr == nil {
+			if f.current == nil || !f.current.FinishedAt.IsZero() {
 				count++
 
-				curr = &Task{
+				f.current = &Task{
 					Filename:   fmt.Sprintf("File %d.jsonl.zst", count+1),
 					StartedAt:  time.Now(),
 					LinesTotal: 10_000_000,
 				}
-				curr.State.Store(int32(2))
-				f.tasks = append(f.tasks, curr)
+				f.current.State.Store(int32(2))
+				f.tasks = append(f.tasks, f.current)
 			}
 
-			t := curr
+			t := f.current
 
-			step := min(200_000+rand.IntN(100_000), t.LinesTotal-int(t.LinesRead.Load()))
+			step := min(50_000+rand.IntN(50_000), t.LinesTotal-int(t.LinesRead.Load()))
 
 			ins := step * 70 / 100
 			skip := step * 29 / 100
@@ -171,10 +188,12 @@ func (f *fakeSnapshotter) simulateTasks(ctx context.Context) {
 			t.BytesRead.Add(int64(step) * 100)
 
 			if int(t.LinesRead.Load()) >= t.LinesTotal {
+
 				t.State.Store(int32(4))
 				t.FinishedAt = time.Now()
+
+				f.eta.FileFinished(time.Since(t.StartedAt))
 				f.filesDone++
-				curr = nil
 			}
 		}
 	}
