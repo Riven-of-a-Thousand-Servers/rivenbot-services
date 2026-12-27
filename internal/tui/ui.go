@@ -112,7 +112,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case MainPaneTickMsg:
 		if m.state == datasetRunning {
 			m.tasks = m.snapshotter.SnapshotTasks()
-			m.logs = m.snapshotter.SnapshotLogs(m.layout.logsInnerH)
+			m.logs = m.snapshotter.SnapshotLogs(m.layout.Logs.Height)
 			m.gauges = m.snapshotter.SnapshotGauges()
 			m.summary = m.snapshotter.SnapshotSummary()
 		}
@@ -191,8 +191,8 @@ func (m Model) View() tea.View {
 		var v tea.View
 		v.AltScreen = true
 
-		banner := createPane(m.width, m.layout.previewBannerH)
-		keymaps := createPane(m.width, m.layout.previewKeymapsH)
+		banner := createPane(m.width, m.layout.PreviewBanner.Height)
+		keymaps := createPane(m.width, m.layout.PreviewKeymaps.Height)
 
 		bannerContent := banner.
 			AlignHorizontal(lipgloss.Center).
@@ -233,13 +233,13 @@ func (m Model) View() tea.View {
 		var res string
 
 		logTitle := CPPurpleStyle.Render("log") + " " + CPGrayStyle.Render("all levels - Following")
-		logPanel := paneWithTitle(logTitle, m.makeLogLines(), m.layout.recentFilesW, m.layout.mainH, CaptuccinGray)
+		logPanel := paneWithTitle(logTitle, m.makeLogLines(), m.layout.Logs.Width, m.layout.Logs.Height, CaptuccinGray)
 
-		currentFileTitle := "Current File"
+		currentFileTitle := CPPurpleStyle.Render("Current File")
 		currentFilePanel := paneWithTitle(currentFileTitle,
 			m.generateCurrentFile(),
-			m.layout.currentFileInnerW,
-			m.layout.currentFileInnerH/2,
+			m.layout.CurrentFile.Width,
+			m.layout.CurrentFile.Height,
 			CaptuccinGray)
 
 		mainContent := lipgloss.JoinHorizontal(lipgloss.Top,
@@ -267,7 +267,7 @@ func (m Model) View() tea.View {
 }
 
 func (m Model) generateCurrentFile() string {
-	innerWidth := m.layout.recentFilesW - 2
+	innerWidth := m.layout.CurrentFile.Width - 2
 
 	boldStyle := CPBaseStyle.Bold(true)
 
@@ -284,6 +284,7 @@ func (m Model) generateCurrentFile() string {
 		WithArg("Read", curr.BytesRead),
 		WithArg("Lines", curr.LinesDone),
 		WithArg("Rate", 0))
+
 	detailsBot := m.generateTaskDetails(
 		WithArg("Inserted", curr.Inserted),
 		WithArg("Skipped", curr.Skipped),
@@ -292,8 +293,7 @@ func (m Model) generateCurrentFile() string {
 
 	details := lipgloss.JoinVertical(lipgloss.Left, detailsTop, detailsBot)
 
-	return lipgloss.JoinVertical(
-		lipgloss.Left,
+	return lipgloss.JoinVertical(lipgloss.Left,
 		header,
 		m.currentFileProgress.View(),
 		"\n",
@@ -347,7 +347,7 @@ func etaText(estimate telemetry.Estimate) string {
 func (m Model) makeLogLines() string {
 	logLines := make([]string, len(m.logs))
 	for i, l := range m.logs {
-		logLines[i] = ansi.Truncate(l, m.layout.logsInnerW, "...")
+		logLines[i] = ansi.Truncate(l, m.layout.Logs.Width, "...")
 	}
 	return strings.Join(logLines, "\n")
 }
