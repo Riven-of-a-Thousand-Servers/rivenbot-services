@@ -140,7 +140,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 		currProgCmd := m.currentFileProgress.SetPercent(currProgPercent)
 		progCmd := m.overallProgress.SetPercent(overallProgPercent)
-		cmds = append(cmds, mainTick(), progCmd, currProgCmd)
+		tickCmd := mainTick()
+
+		cmds = append(cmds, tickCmd, progCmd, currProgCmd)
 	case tea.KeyPressMsg:
 		switch msg.String() {
 		case "n":
@@ -241,9 +243,14 @@ func (m Model) View() tea.View {
 		logPanel := paneWithTitle(logTitle, m.makeLogLines(), m.layout.recentFilesW, m.layout.mainH, CaptuccinGray)
 
 		currentFileTitle := "Current File"
-		currentFilePanel := paneWithTitle(currentFileTitle, m.generateCurrentFile(), m.layout.recentFilesW)
+		currentFilePanel := paneWithTitle(currentFileTitle,
+			m.generateCurrentFile(),
+			m.layout.currentFileInnerW,
+			m.layout.currentFileInnerH/2,
+			CaptuccinGray)
+
 		mainContent := lipgloss.JoinHorizontal(lipgloss.Top,
-			// currentFilePanel,
+			currentFilePanel,
 			logPanel,
 		)
 
@@ -252,7 +259,7 @@ func (m Model) View() tea.View {
 		// 		Height(m.layout.gaugeH).
 		// 		Render(strings.Join(gaugeRows, "\n")))
 
-		res = lipgloss.JoinVertical(lipgloss.Left, mainContent /*, bottom */)
+		res = lipgloss.JoinVertical(lipgloss.Left, mainContent)
 		res = lipgloss.JoinVertical(lipgloss.Left, m.makeHeader(), res)
 
 		v.Content = res
@@ -267,13 +274,72 @@ func (m Model) View() tea.View {
 }
 
 func (m Model) generateCurrentFile() string {
-	width := m.layout.recentFilesW - 2
+	innerWidth := m.layout.recentFilesW - 2
 
 	boldStyle := CPBaseStyle.Bold(true)
-	filename := boldStyle.Render(m.summary.App.Current.Filename)
-	currRemaining := NeutralStyle.Render(etaText(m.summary.App.FileRemaining))
 
-	header := filename + strings.Repeat(" ", width-len(currRemaining))
+	curr := m.summary.App.Current
+
+	filename := boldStyle.Render(curr.Filename)
+	currRemaining := NeutralStyle.Render(etaText(m.summary.App.FileRemaining))
+	width := innerWidth - lipgloss.Width(filename) - lipgloss.Width(currRemaining)
+	gap := strings.Repeat(" ", max(0, width))
+
+	header := filename + gap + currRemaining
+	progBar := m.currentFileProgress.View()
+
+	detailsTop := m.generateTaskDetails(
+		WithArg("Read", curr.BytesRead),
+		WithArg("Lines", curr.LinesDone),
+		WithArg("Rate", 0))
+	detailsBot := m.generateTaskDetails(
+		WithArg("Inserted", curr.Inserted),
+		WithArg("Skipped", curr.Skipped),
+		WithArg("Errored", curr.Errored),
+	)
+
+	details := lipgloss.JoinVertical(lipgloss.Left, detailsTop, detailsBot)
+
+	return lipgloss.JoinVertical(
+		lipgloss.Left,
+		header,
+		progBar,
+		"\n",
+		details,
+	)
+}
+
+type TaskArg struct {
+	key string
+	val any
+}
+
+func WithArg(key string, val any) TaskArg {
+	return TaskArg{
+		key: key,
+		val: val,
+	}
+}
+
+func (m Model) generateTaskDetails(args ...TaskArg) string {
+	var builder strings.Builder
+	for i, taskArg := range args {
+		if i != 0 {
+			builder.WriteString("   ")
+		}
+		builder.WriteString(taskCell(taskArg.key, taskArg.val))
+	}
+
+	return builder.String()
+}
+
+func taskCell(label string, value any) string {
+	var (
+		labelStyle = lipgloss.NewStyle().Width(12).Faint(true)
+		valueStyle = lipgloss.NewStyle().Width(10)
+	)
+
+	return labelStyle.Render(label) + valueStyle.Render(fmt.Sprint(value))
 }
 
 func etaText(estimate telemetry.Estimate) string {

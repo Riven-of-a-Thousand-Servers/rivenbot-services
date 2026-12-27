@@ -31,3 +31,9 @@ var (
 	CPGreenStyle  = lipgloss.NewStyle().Foreground(CatpuccinGreen)
 	CPYellowStyle = lipgloss.NewStyle().Foreground(CaptuccinYellow)
 )
+
+var (
+	barOK   = lipgloss.NewStyle().Foreground(lipgloss.Color("#9ECE6A"))
+	barWarn = lipgloss.NewStyle().Foreground(lipgloss.Color("#E0AF68"))
+	barFull = lipgloss.NewStyle().Foreground(lipgloss.Color("#F7768E"))
+)
