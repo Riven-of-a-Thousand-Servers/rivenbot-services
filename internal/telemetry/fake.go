@@ -126,10 +126,13 @@ func (f *fakeSnapshotter) SnapshotSummary() Summary {
 	}
 }
 
-func (f *fakeSnapshotter) SnapshotTasks() []TaskView {
+// Gets all tasks that don't have an associated end time
+func (f *fakeSnapshotter) SnapshotRecentTasks() []TaskView {
 	var taskViews []TaskView
 	for _, t := range f.tasks {
-		taskViews = append(taskViews, t.View())
+		if !t.FinishedAt.IsZero() {
+			taskViews = append(taskViews, t.View())
+		}
 	}
 
 	return taskViews

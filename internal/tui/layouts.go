@@ -4,17 +4,14 @@ type layout struct {
 	PreviewKeymaps Dimension
 	PreviewBanner  Dimension
 	RecentFiles    Dimension
-	CurrentFile    Dimension
+	CurrentTask    Dimension
+	RuntimeStats   Dimension
+	Logs           DimensionWithInner
+}
 
-	// Logs inner width and height is just both calculations
-	// and substracting 2 to account for the borders of the panel
-	// Used primarily to truncate large log lines and for displaying
-	// logs from the [log.Ring] buffer
-	Logs Dimension
-
-	// These all belong to the bottom portion of the screen
-	// hence why they're grouped like this
-	RuntimeStats Dimension
+type DimensionWithInner struct {
+	Dimension
+	InnerHeight, InnerWidth int
 }
 
 type Dimension struct {
@@ -27,43 +24,34 @@ type Dimension struct {
 //
 // Params should almost always be what bubbletea reports
 // as the width and height of the terminal
-func computeMainLayout(width, height int) layout {
+func calculateLayout(width, height int) layout {
 	const (
-		currFileH        = 7
-		previewKeymapsH  = 3
-		gaugeH, runtimeH = 7, 7
-		footerH          = 1
-		headerH          = 1
-		minFilesW        = 118
+		previewKeymapsHeight       = 3
+		currentTaskHeight          = 7
+		gaugeHeight, runtimeHeight = 7, 7
+		footerHeight, headerHeight = 1, 1
+		recentFilesWidth           = 118
 	)
 
-	// Height of the main components
-	mainH := max(0, height-gaugeH-footerH-headerH-2)
-	currFileInnerW := min(width, max(minFilesW, width*1/2))
-	currFileInnerH := currFileH - 2
-	logsW := width - currFileInnerW
-	logsInnerH := max(0, mainH-2)
-	logsInnerW := max(0, logsW-2)
-	previewBannerH := max(16, height-previewKeymapsH)
+	l := layout{}
 
-	return layout{
-		CurrentFile: Dimension{
-			Width:  currFileInnerW,
-			Height: currFileInnerH,
-		},
-		PreviewKeymaps: Dimension{
-			Height: previewKeymapsH,
-		},
-		PreviewBanner: Dimension{
-			Height: previewBannerH,
-		},
-		RecentFiles: Dimension{
-			Width:  currFileInnerW,
-			Height: mainH,
-		},
-		Logs: Dimension{
-			Width:  logsInnerW,
-			Height: logsInnerH,
-		},
-	}
+	leftHeight := max(0, height-gaugeHeight-footerHeight-headerHeight-2)
+
+	// Both current task and logs have the same height
+	l.CurrentTask.Width = min(width, max(recentFilesWidth, width*5/8))
+	l.CurrentTask.Height = currentTaskHeight
+
+	l.Logs.Width = width - l.CurrentTask.Width
+	l.Logs.Height = leftHeight
+
+	l.RecentFiles.Width = l.CurrentTask.Width
+	l.RecentFiles.Height = leftHeight - currentTaskHeight - 1
+
+	l.Logs.InnerHeight = max(0, l.Logs.Height-2)
+	l.Logs.InnerWidth = max(0, l.Logs.Width-2)
+
+	l.PreviewBanner.Height = max(16, height-previewKeymapsHeight)
+	l.PreviewKeymaps.Height = previewKeymapsHeight
+
+	return l
 }

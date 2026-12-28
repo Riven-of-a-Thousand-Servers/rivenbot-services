@@ -14,7 +14,7 @@ import (
 )
 
 type Snapshotter interface {
-	SnapshotTasks() []TaskView
+	SnapshotRecentTasks() []TaskView
 	SnapshotLogs(n int) []string
 	SnapshotGauges() []GaugeView
 	SnapshotSummary() Summary
@@ -265,7 +265,7 @@ func (t *Tracker) SnapshotSummary() Summary {
 	return summary
 }
 
-func (t *Tracker) SnapshotTasks() []TaskView {
+func (t *Tracker) SnapshotRecentTasks() []TaskView {
 	t.mu.RLock()
 	tasks := slices.Clone(t.tasks)
 	t.mu.RUnlock()

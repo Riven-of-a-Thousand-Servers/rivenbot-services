@@ -108,10 +108,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
-		m.layout = computeMainLayout(msg.Width, msg.Height)
+		m.layout = calculateLayout(msg.Width, msg.Height)
 	case MainPaneTickMsg:
 		if m.state == datasetRunning {
-			m.tasks = m.snapshotter.SnapshotTasks()
+			m.tasks = m.snapshotter.SnapshotRecentTasks()
 			m.logs = m.snapshotter.SnapshotLogs(m.layout.Logs.Height)
 			m.gauges = m.snapshotter.SnapshotGauges()
 			m.summary = m.snapshotter.SnapshotSummary()
@@ -230,20 +230,33 @@ func (m Model) View() tea.View {
 		// 	histogramRows = append(histogramRows, histogramRow(bucket, 6, 10, int(maxCount)))
 		// }
 
-		var res string
+		var body string
 
 		logTitle := CPPurpleStyle.Render("log") + " " + CPGrayStyle.Render("all levels - Following")
-		logPanel := paneWithTitle(logTitle, m.makeLogLines(), m.layout.Logs.Width, m.layout.Logs.Height, CaptuccinGray)
+		logPanel := paneWithTitle(logTitle, m.makeLogLines(),
+			m.layout.Logs.Width,
+			m.layout.Logs.Height,
+			CatpuccinGray)
 
-		currentFileTitle := CPPurpleStyle.Render("Current File")
-		currentFilePanel := paneWithTitle(currentFileTitle,
+		currentTaskTitle := CPPurpleStyle.Render("Current File")
+		currentTaskPane := paneWithTitle(currentTaskTitle,
 			m.generateCurrentFile(),
-			m.layout.CurrentFile.Width,
-			m.layout.CurrentFile.Height,
-			CaptuccinGray)
+			m.layout.CurrentTask.Width,
+			m.layout.CurrentTask.Height,
+			CatpuccinGray)
+
+		recentFilesTitle := CPPurpleStyle.Render("Recent Files")
+		recentFilesPane := paneWithTitle(recentFilesTitle,
+			m.generateFiles(),
+			m.layout.RecentFiles.Width,
+			m.layout.RecentFiles.Height,
+			CatpuccinGray,
+		)
+
+		main := lipgloss.JoinVertical(lipgloss.Left, currentTaskPane, recentFilesPane)
 
 		mainContent := lipgloss.JoinHorizontal(lipgloss.Top,
-			currentFilePanel,
+			main,
 			logPanel,
 		)
 
@@ -252,10 +265,10 @@ func (m Model) View() tea.View {
 		// 		Height(m.layout.gaugeH).
 		// 		Render(strings.Join(gaugeRows, "\n")))
 
-		res = lipgloss.JoinVertical(lipgloss.Left, mainContent)
-		res = lipgloss.JoinVertical(lipgloss.Left, m.generateHeader(), res)
+		body = lipgloss.JoinVertical(lipgloss.Left, mainContent)
+		body = lipgloss.JoinVertical(lipgloss.Left, m.generateHeader(), body)
 
-		v.Content = res
+		v.Content = body
 		v.AltScreen = true
 
 		return v
@@ -266,8 +279,12 @@ func (m Model) View() tea.View {
 	return v
 }
 
+func (m Model) generateFiles() string {
+	return m.recentsTable.View()
+}
+
 func (m Model) generateCurrentFile() string {
-	innerWidth := m.layout.CurrentFile.Width - 2
+	innerWidth := m.layout.CurrentTask.Width - 4
 
 	boldStyle := CPBaseStyle.Bold(true)
 
