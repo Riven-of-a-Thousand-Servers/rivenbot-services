@@ -62,9 +62,9 @@ func mainTick() tea.Cmd {
 type Model struct {
 	snapshotter telemetry.Snapshotter
 
-	tasks   []telemetry.TaskView
-	gauges  []telemetry.GaugeView
-	summary telemetry.Summary
+	recentTasks []telemetry.TaskView
+	gauges      []telemetry.GaugeView
+	summary     telemetry.Summary
 
 	logs   []string
 	state  state
@@ -111,8 +111,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.layout = calculateLayout(msg.Width, msg.Height)
 	case MainPaneTickMsg:
 		if m.state == datasetRunning {
-			m.tasks = m.snapshotter.SnapshotRecentTasks()
-			m.logs = m.snapshotter.SnapshotLogs(m.layout.Logs.Height)
+			m.recentTasks = m.snapshotter.SnapshotRecentTasks()
+			m.logs = m.snapshotter.SnapshotLogs(m.layout.Logs.InnerHeight)
 			m.gauges = m.snapshotter.SnapshotGauges()
 			m.summary = m.snapshotter.SnapshotSummary()
 		}
@@ -212,7 +212,7 @@ func (m Model) View() tea.View {
 	case datasetRunning:
 		var v tea.View
 		var rows []table.Row
-		for _, task := range m.tasks {
+		for _, task := range m.recentTasks {
 			row := createRow(task)
 			rows = append(rows, row)
 		}
@@ -240,7 +240,7 @@ func (m Model) View() tea.View {
 
 		currentTaskTitle := CPPurpleStyle.Render("Current File")
 		currentTaskPane := paneWithTitle(currentTaskTitle,
-			m.generateCurrentFile(),
+			m.currentTaskBody(),
 			m.layout.CurrentTask.Width,
 			m.layout.CurrentTask.Height,
 			CatpuccinGray)
@@ -253,10 +253,10 @@ func (m Model) View() tea.View {
 			CatpuccinGray,
 		)
 
-		main := lipgloss.JoinVertical(lipgloss.Left, currentTaskPane, recentFilesPane)
+		currentRecent := lipgloss.JoinVertical(lipgloss.Left, currentTaskPane, recentFilesPane)
 
 		mainContent := lipgloss.JoinHorizontal(lipgloss.Top,
-			main,
+			currentRecent,
 			logPanel,
 		)
 
@@ -283,7 +283,10 @@ func (m Model) generateFiles() string {
 	return m.recentsTable.View()
 }
 
-func (m Model) generateCurrentFile() string {
+func (m Model) currentTaskBody() string {
+	// -4 in width to account for:
+	// 1) two for the border around the pane
+	// 2) one for the left padding
 	innerWidth := m.layout.CurrentTask.Width - 4
 
 	boldStyle := CPBaseStyle.Bold(true)
@@ -364,7 +367,7 @@ func etaText(estimate telemetry.Estimate) string {
 func (m Model) makeLogLines() string {
 	logLines := make([]string, len(m.logs))
 	for i, l := range m.logs {
-		logLines[i] = ansi.Truncate(l, m.layout.Logs.Width, "...")
+		logLines[i] = ansi.Truncate(l, m.layout.Logs.InnerWidth, "...")
 	}
 	return strings.Join(logLines, "\n")
 }

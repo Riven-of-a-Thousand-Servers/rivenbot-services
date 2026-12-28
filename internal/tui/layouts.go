@@ -38,7 +38,7 @@ func calculateLayout(width, height int) layout {
 	leftHeight := max(0, height-gaugeHeight-footerHeight-headerHeight-2)
 
 	// Both current task and logs have the same height
-	l.CurrentTask.Width = min(width, max(recentFilesWidth, width*5/8))
+	l.CurrentTask.Width = min(width, max(recentFilesWidth, width*5/9))
 	l.CurrentTask.Height = currentTaskHeight
 
 	l.Logs.Width = width - l.CurrentTask.Width
@@ -47,8 +47,9 @@ func calculateLayout(width, height int) layout {
 	l.RecentFiles.Width = l.CurrentTask.Width
 	l.RecentFiles.Height = leftHeight - currentTaskHeight - 1
 
+	// Account for the extra padding from [paneWithTitle]
 	l.Logs.InnerHeight = max(0, l.Logs.Height-2)
-	l.Logs.InnerWidth = max(0, l.Logs.Width-2)
+	l.Logs.InnerWidth = max(0, l.Logs.Width-3)
 
 	l.PreviewBanner.Height = max(16, height-previewKeymapsHeight)
 	l.PreviewKeymaps.Height = previewKeymapsHeight
