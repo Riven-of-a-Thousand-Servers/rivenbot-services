@@ -9,13 +9,14 @@ import (
 )
 
 const (
-	defaultWidth   = 40
-	defaultHeight  = 8
-	defaultTitle   = ""
-	defaultReducer = Max
-	defaultWindow  = time.Duration(2 * time.Minute)
-	defaultSample  = time.Duration(250 * time.Millisecond)
-	defaultRefresh = time.Duration(1 * time.Second)
+	defaultWidth     = 40
+	defaultHeight    = 8
+	defaultTitle     = ""
+	defaultReducer   = Max
+	defaultBucketDur = time.Second
+	defaultWindow    = time.Duration(2 * time.Minute)
+	defaultSample    = time.Duration(250 * time.Millisecond)
+	defaultRefresh   = time.Duration(1 * time.Second)
 )
 
 var glyphs []rune = []rune{
@@ -46,12 +47,15 @@ type Model struct {
 	// Each bucket should then be a good proportion of those 30
 	// units displaying equally porportional segments of data
 	// 300 seconds / 30 units = 10 seconds worth of data in each bucket
-	buckets    *log.Ring[DataBucket]
-	currBucket *DataBucket
+	buckets   *log.Ring[DataBucket]
+	current   *DataBucket
+	bucketDur time.Duration
 
 	refresh time.Duration
 	sample  time.Duration
-	window  time.Duration
+
+	// window is how much history the graph shows
+	window time.Duration
 
 	reducer Reducer
 }
@@ -90,15 +94,17 @@ func WithHistoryWindow(window time.Duration) Opt {
 
 func NewModel(src <-chan int, opts ...Opt) Model {
 	m := Model{
-		width:   defaultWidth,
-		height:  defaultHeight,
-		title:   defaultTitle,
-		refresh: defaultRefresh,
-		window:  defaultWindow,
-		sample:  defaultSample,
-		reducer: defaultReducer,
-		buckets: log.NewRing[DataBucket](defaultWidth),
-		source:  src,
+		width:     defaultWidth,
+		height:    defaultHeight,
+		title:     defaultTitle,
+		refresh:   defaultRefresh,
+		window:    defaultWindow,
+		sample:    defaultSample,
+		reducer:   defaultReducer,
+		bucketDur: defaultBucketDur,
+		buckets:   log.NewRing[DataBucket](defaultWidth),
+
+		source: src,
 	}
 
 	for _, opt := range opts {
@@ -108,43 +114,49 @@ func NewModel(src <-chan int, opts ...Opt) Model {
 	return m
 }
 
-func (m Model) Init() tea.Cmd {
-	// Each graph bar will take 2 columns worth of width
-	bucketWidth := bucketWidth(m.window, m.width/2)
-	go func() {
-		sampleTick := time.NewTicker(m.sample)
-		defer sampleTick.Stop()
-		for {
-			select {
-			case <-m.done:
-				return
-			case <-sampleTick.C:
-				select {
-				case <-m.done:
-					return
-				case value := <-m.source:
-					now := time.Now()
-					if m.currBucket == nil || now.After(m.currBucket.buckerDur) {
-						m.buckets.Push(*m.currBucket)
-						m.currBucket = &DataBucket{
-							buckerDur: now.Add(bucketWidth),
-						}
-					}
+type valueMsg int
 
-					entry := BucketEntry{
-						val:       value,
-						timestamp: now,
-					}
-					m.currBucket.values = append(m.currBucket.values, entry)
-				}
-			}
+func waitForValue(src <-chan int) tea.Cmd {
+	return func() tea.Msg {
+		value, ok := <-src
+		if !ok {
+			return nil
 		}
-	}()
 
-	return nil
+		return valueMsg(value)
+	}
+}
+
+type tickMsg time.Time
+
+func tick(d time.Duration) tea.Cmd {
+	return tea.Tick(d, func(t time.Time) tea.Msg {
+		return tickMsg(t)
+	})
+}
+
+func (m Model) Init() tea.Cmd {
+	return tea.Batch(waitForValue(m.source), tick(m.bucketDur))
 }
 
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	switch msg := msg.(type) {
+	case tea.WindowSizeMsg:
+		m.width, m.height = msg.Width, msg.Height
+		m.bucketDur = bucketWidth(m.window, m.width)
+	case tickMsg:
+		now := time.Now()
+		m.current = &DataBucket{
+			buckerDur: now.Add(m.bucketDur),
+		}
+		return m, tick(m.bucketDur)
+	case valueMsg:
+		now := time.Now()
+		m.current.values = append(m.current.values, BucketEntry{
+			timestamp: now,
+			val:       int(msg),
+		})
+	}
 	return m, nil
 }
 
