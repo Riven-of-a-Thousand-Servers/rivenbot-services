@@ -39,14 +39,11 @@ type Model struct {
 
 	// The number of buckets are directly proportional to the
 	// amount of space that we need to aggregate datapoints in
+	//
 	// Example:
 	// Width of the graph being 30 units
 	// Window to show of the latest 5 minutes
 	//
-	// TODO: Figure this out
-	// Each bucket should then be a good proportion of those 30
-	// units displaying equally porportional segments of data
-	// 300 seconds / 30 units = 10 seconds worth of data in each bucket
 	buckets   *log.Ring[DataBucket]
 	current   *DataBucket
 	bucketDur time.Duration
@@ -167,7 +164,7 @@ func (m Model) View() tea.View {
 
 func bucketWidth(window time.Duration, column int) time.Duration {
 	for _, s := range steps {
-		if s*time.Duration(column) >= window {
+		if s*time.Duration(column) > window {
 			return s
 		}
 	}
